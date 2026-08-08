@@ -1,26 +1,23 @@
 <!--
-  Title: CodeQuota — Track Claude & GitHub Copilot Usage Limits | macOS Menu Bar App
-  Description: Free native macOS menu bar app to monitor your Claude Pro/Max and GitHub Copilot premium request usage in real time. OAuth setup — no cookies required. Open source.
-  Keywords: claude usage tracker, claude pro usage monitor, github copilot usage tracker, ai usage monitor macos, claude rate limit tracker, claude usage limits, copilot premium requests monitor, claude 5-hour session tracker, macos menu bar app ai, claude max usage, claude code usage tracker, track ai quota macos, rate limited claude
-  Author: simaolucio
+  Title: CodeQuota — Track Claude Usage Limits | macOS Menu Bar App
+  Description: Native macOS menu bar app to monitor your Claude Pro/Max usage in real time. OAuth setup — no cookies required. Open source.
+  Keywords: claude usage tracker, claude pro usage monitor, ai usage monitor macos, claude rate limit tracker, claude usage limits, claude 5-hour session tracker, macos menu bar app ai, claude max usage, claude code usage tracker, track ai quota macos, rate limited claude
 -->
 
 <p align="center">
-  <img src="assets/banner.png" alt="CodeQuota — Claude & Copilot usage tracking for macOS" width="800">
+  <img src="assets/banner.png" alt="CodeQuota — Claude usage tracking for macOS" width="800">
 </p>
 
 <p align="center">
-  <a href="https://codequota.dev/"><img src="https://badgen.net/badge/website/codequota.dev/7D6BF5?icon=chrome" alt="Website"></a>
-  <a href="https://github.com/simaolucio/CodeQuota/releases/latest"><img src="https://img.shields.io/github/v/release/simaolucio/CodeQuota" alt="Release"></a>
+  <a href="https://github.com/StephaneBernard/CodeQuota/releases/latest"><img src="https://img.shields.io/github/v/release/StephaneBernard/CodeQuota" alt="Release"></a>
   <img src="https://img.shields.io/badge/swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift">
-  <a href="https://github.com/simaolucio/CodeQuota/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
-  <a href="https://ko-fi.com/P5P31U8CJQ"><img src="https://badgen.net/badge/Ko-fi/Buy%20me%20a%20coffee/FF5E5B?icon=kofi" alt="Ko-fi"></a>
+  <a href="https://github.com/StephaneBernard/CodeQuota/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
 </p>
 
 ---
 
 <p align="center">
-  <img src="assets/app-screenshot.png" alt="CodeQuota main panel showing Claude and Copilot usage" width="380">
+  <img src="assets/app-screenshot.png" alt="CodeQuota main panel showing Claude usage" width="380">
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="assets/app-screenshot-settings.png" alt="CodeQuota settings view with connected accounts" width="380">
 </p>
@@ -31,51 +28,57 @@
 
 You're deep in a Claude Code session, shipping features — and suddenly: "Usage limit reached." No warning. No countdown. Your flow is broken.
 
-Or you're burning through Copilot premium requests without realizing it, and by mid-month you're out of your allocation.
-
 The official dashboards are buried. Checking usage means context-switching, logging into web portals, and doing mental math. There has to be a better way.
 
-**CodeQuota puts your AI usage front and center — a glanceable fuel gauge that lives in your menu bar.**
+**CodeQuota puts your Claude usage front and center — a glanceable fuel gauge that lives in your menu bar.**
 
 ## Feature Highlights
 
 | Glanceable | Privacy-first | Real-time | OAuth — No cookies |
 |---|---|---|---|
-| Usage % + reset time right in your menu bar | All data stays on your Mac. Zero telemetry | Claude polls every 30s, Copilot every 2min | Proper auth flow, no dev tools required |
+| Usage % + reset time right in your menu bar | All data stays on your Mac. Zero telemetry | Polls Claude usage automatically | Proper auth flow, no dev tools required |
 
 ### Full Feature List
 
 - **Menu bar usage indicator** — colored status circle + percentage + optional reset countdown, visible at a glance
-- **Claude usage tracking** — monitors 5-hour rolling session, weekly all-models limit, and weekly Sonnet limit
-- **Copilot usage tracking** — tracks monthly premium request usage broken down by model
-- **Configurable display** — choose which metric appears in the menu bar; toggle reset time on or off
+- **Claude usage tracking** — monitors 5-hour rolling session, weekly all-models limit, and weekly Fable limit
+- **Multiple metrics at once** — show several metrics side by side, with reset countdowns grouped per provider
+- **Configurable display** — choose which metrics appear in the menu bar; toggle reset time on or off
 - **Color-coded progress bars** — green (<50%), yellow (50-80%), red (>80%)
-- **OAuth authentication** — Anthropic PKCE + GitHub device flow. No cookies, no session keys, no browser dev tools
+- **OAuth authentication** — Anthropic PKCE. No cookies, no session keys, no browser dev tools
+- **Automatic updates** — Sparkle-based in-app updates, signed with EdDSA
 - **Dark, minimal UI** — borderless panel with rounded corners, consistent dark theme
 
 **Who is this for?**
 
 - Developers using **Claude Code**, Claude.ai, or the Claude desktop app with a Pro or Max subscription
-- Anyone on a **GitHub Copilot** plan who wants to track premium request consumption per model
 - Power users who rely on AI assistants daily and want to avoid surprise rate limits
 
 ## Installation
 
 ### Download
 
-Grab the latest `.dmg` from [GitHub Releases](https://github.com/simaolucio/CodeQuota/releases), open it, and drag CodeQuota to your Applications folder.
+Grab the latest `.dmg` from [GitHub Releases](https://github.com/StephaneBernard/CodeQuota/releases), open it, and drag CodeQuota to your Applications folder.
 
 > Since CodeQuota is ad-hoc signed (no Apple Developer account), you'll need to right-click the app and select **Open** the first time you launch it.
+
+Once installed, CodeQuota keeps itself up to date through Sparkle — new releases are detected automatically, or on demand via **Settings → Check for Updates**.
 
 ### Build from Source
 
 Requires macOS 13.0 (Ventura) or later and Xcode 15.0+.
 
 ```bash
-git clone https://github.com/simaolucio/CodeQuota.git
+git clone https://github.com/StephaneBernard/CodeQuota.git
 cd CodeQuota
 open CodeQuota.xcodeproj
 # Build and run with Cmd+R
+```
+
+To build a Release binary and install it straight into `/Applications`:
+
+```bash
+./scripts/install-local.sh
 ```
 
 ## Setup
@@ -90,21 +93,13 @@ open CodeQuota.xcodeproj
 
 CodeQuota uses Anthropic's OAuth PKCE flow (the same one used by Claude Code) to authenticate. No cookies or session keys required.
 
-### Connect GitHub (Copilot Premium Requests)
+### Choose Your Menu Bar Metrics
 
-1. In Settings, click **Connect** next to GitHub Copilot
-2. Copy the displayed device code
-3. Open the GitHub device activation page and paste the code
-4. Authorize the app — CodeQuota detects authorization automatically
-
-### Choose Your Menu Bar Metric
-
-In Settings under **Menu Bar**, select which usage metric is displayed in your status bar:
+In Settings under **Menu Bar**, select which usage metrics are displayed in your status bar:
 
 - Claude — 5-Hour Session
 - Claude — Weekly All Models
-- Claude — Weekly Sonnet
-- Copilot — Premium Requests
+- Claude — Weekly Fable
 
 ### Show Reset Time
 
@@ -114,11 +109,7 @@ The **Show reset time** toggle (on by default) controls whether the reset countd
 
 ### Claude (Anthropic)
 
-Once authenticated, CodeQuota polls the Anthropic usage API every 30 seconds. It tracks three metrics: your 5-hour rolling session utilization with a reset countdown, your 7-day usage across all Claude models, and your 7-day Sonnet-specific usage. These are the same limits that apply across Claude Code, Claude.ai, the desktop app, and the mobile app — they all share the same quota.
-
-### Copilot (GitHub)
-
-Once authenticated, CodeQuota fetches your monthly premium request billing data every 2 minutes, showing usage counts per model against your plan's included allowance. It works with any GitHub Copilot plan that includes premium requests: Copilot Pro, Pro+, Business, and Enterprise.
+Once authenticated, CodeQuota polls the Anthropic usage API in the background. It tracks three metrics: your 5-hour rolling session utilization with a reset countdown, your 7-day usage across all Claude models, and your 7-day Fable-specific usage. These are the same limits that apply across Claude Code, Claude.ai, the desktop app, and the mobile app — they all share the same quota.
 
 ### Data & Security
 
@@ -128,9 +119,9 @@ All credentials are stored locally on your Mac in UserDefaults. Anthropic tokens
 
 ## FAQ
 
-### Does CodeQuota consume any Claude tokens or Copilot requests?
+### Does CodeQuota consume any Claude tokens?
 
-No. CodeQuota only reads usage and billing data from the respective APIs. It does not make any AI model requests.
+No. CodeQuota only reads usage data from the Anthropic API. It does not make any AI model requests.
 
 ### Do I need to copy cookies or session keys?
 
@@ -142,7 +133,7 @@ Yes. All Claude platforms — Claude Code, Claude.ai, the desktop app, and the m
 
 ### What plans are supported?
 
-CodeQuota works with **Claude Pro** and **Claude Max** subscriptions, and any GitHub Copilot plan that includes premium requests (Pro, Pro+, Business, Enterprise).
+CodeQuota works with **Claude Pro** and **Claude Max** subscriptions.
 
 ### Is my data sent anywhere?
 
@@ -152,23 +143,38 @@ No. Everything stays on your Mac. No telemetry, no analytics, no cloud sync. All
 
 ```
 CodeQuota/
-├── CodeQuotaApp.swift             # App entry point
+├── CodeQuotaApp.swift             # App entry point + Sparkle updater setup
 ├── AppDelegate.swift              # Menu bar + borderless panel setup
-├── ContentView.swift              # Main panel UI (Claude + Copilot sections)
-├── SettingsView.swift             # Settings UI (accounts, metrics, Ko-fi)
-├── UsageIconView.swift            # Menu bar icon (configurable metric + reset time)
-├── ClaudeUsageManager.swift       # Claude usage data fetching and parsing
+├── ContentView.swift              # Main panel UI (Claude section)
+├── SettingsView.swift             # Settings UI (account, metrics, updates)
+├── UsageIconView.swift            # Menu bar icon (configurable metrics + reset time)
+├── UpdaterViewModel.swift         # Sparkle updater state for the UI
+├── ClaudeUsageManager.swift       # Claude usage data fetching
+├── ClaudeUsageParser.swift        # Claude usage response parsing
 ├── AnthropicAuthManager.swift     # Anthropic OAuth PKCE authentication
-├── GitHubAuthManager.swift        # GitHub device flow OAuth
-├── CopilotUsageManager.swift      # Copilot premium request billing
+├── PKCEHelper.swift               # PKCE challenge generation
 ├── MenuBarMetric.swift            # Menu bar metric selection and settings
 ├── Assets.xcassets/               # App icon and asset catalog
-├── Info.plist                     # App configuration
+├── Info.plist                     # App configuration + Sparkle feed
 └── CodeQuota.entitlements         # Sandbox permissions
+scripts/
+└── install-local.sh               # Local Release build installed to /Applications
 .github/
 └── workflows/
-    └── release.yml                # Tag-based GitHub Actions release (DMG)
+    ├── test.yml                   # Tests on push and pull request
+    └── release.yml                # Tag-based release (DMG + ZIP + appcast)
 ```
+
+## Releasing
+
+Releases are produced by GitHub Actions on any `v*.*.*` tag:
+
+```bash
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+The workflow stamps the version from the tag, builds, packages a DMG and a Sparkle ZIP, signs the update with the repository's `SPARKLE_PRIVATE_KEY` secret, regenerates `appcast.xml`, and publishes all three as release assets. The app's Sparkle feed points at `releases/latest/download/appcast.xml`, so shipping a release is enough for existing installs to see the update.
 
 ## Contributing
 
@@ -179,10 +185,12 @@ Contributions are welcome! Here's how to get started:
 3. Build and run with `Cmd+R` (requires macOS 13.0+)
 4. Make your changes and submit a pull request
 
-Check the [open issues](https://github.com/simaolucio/CodeQuota/issues) for ideas on what to work on, or open a new issue to discuss a feature or bug fix before starting.
+Check the [open issues](https://github.com/StephaneBernard/CodeQuota/issues) for ideas on what to work on, or open a new issue to discuss a feature or bug fix before starting.
+
+## Credits
+
+CodeQuota was originally created by [Simão L. Lúcio](https://github.com/simaolucio). This fork tracks Claude usage only.
 
 ## License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
-

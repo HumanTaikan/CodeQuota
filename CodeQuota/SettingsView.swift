@@ -6,7 +6,6 @@ private let violet = Color(red: 0.49, green: 0.42, blue: 0.96)
 
 struct SettingsView: View {
     @ObservedObject var anthropicAuth = AnthropicAuthManager.shared
-    @ObservedObject var githubAuth = GitHubAuthManager.shared
     @ObservedObject var menuBarSettings = MenuBarSettings.shared
     @ObservedObject var updater = UpdaterViewModel.shared!
     @State private var anthropicCode: String = ""
@@ -123,17 +122,6 @@ struct SettingsView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 4)
             }
-            
-            // GitHub row
-            githubRow
-            
-            // Auth flow expands inline below GitHub row
-            if githubAuth.isAuthenticating && !githubAuth.isConnected {
-                githubDeviceFlow
-                    .padding(.leading, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 4)
-            }
         }
     }
     
@@ -182,66 +170,6 @@ struct SettingsView: View {
                         .foregroundColor(violet)
                 }
                 .buttonStyle(PlainButtonStyle())
-            }
-        }
-        .padding(.vertical, 6)
-    }
-    
-    // MARK: - GitHub Row
-    
-    private var githubRow: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(githubAuth.isConnected ? violet : Color.primary.opacity(0.15))
-                .frame(width: 7, height: 7)
-            
-            if githubAuth.isConnected {
-                Text("GitHub Copilot")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.7))
-                
-                Spacer()
-                
-                Button(action: {
-                    githubAuth.disconnect()
-                }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundColor(.secondary.opacity(0.3))
-                        .frame(width: 18, height: 18)
-                        .background(Color.primary.opacity(0.06))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(PlainButtonStyle())
-            } else if githubAuth.isAuthenticating {
-                Text("GitHub Copilot")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(0.4))
-                
-                Spacer()
-                
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.7)
-            } else {
-                Text("GitHub Copilot")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(0.4))
-                
-                Spacer()
-                
-                Button(action: {
-                    githubAuth.startDeviceFlow()
-                }) {
-                    Text("Connect")
-                        .font(.system(size: 11))
-                        .foregroundColor(violet)
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
-            
-            if githubAuth.authError != nil {
-                errorDot
             }
         }
         .padding(.vertical, 6)
@@ -322,60 +250,6 @@ struct SettingsView: View {
             .font(.system(size: 10))
             .foregroundColor(.secondary.opacity(0.3))
             .buttonStyle(PlainButtonStyle())
-        }
-    }
-    
-    // MARK: - GitHub Device Flow (inline)
-    
-    private var githubDeviceFlow: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let code = githubAuth.userCode, let url = githubAuth.verificationURL {
-                HStack(spacing: 8) {
-                    Text(code)
-                        .font(.system(size: 16, weight: .light, design: .monospaced))
-                        .foregroundColor(.primary.opacity(0.9))
-                        .textSelection(.enabled)
-                    
-                    Button(action: {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(code, forType: .string)
-                    }) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 10))
-                            .foregroundColor(.secondary.opacity(0.3))
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                }
-                
-                Button(action: {
-                    if let u = URL(string: url) { NSWorkspace.shared.open(u) }
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.up.right.square")
-                            .font(.system(size: 10))
-                        Text("Open GitHub")
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                    .foregroundColor(violet)
-                }
-                .buttonStyle(PlainButtonStyle())
-                
-                Text("Waiting for authorization...")
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary.opacity(0.3))
-            }
-            
-            if let error = githubAuth.authError {
-                Text(error)
-                    .font(.system(size: 10))
-                    .foregroundColor(.red.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            
-            Button("Cancel") { githubAuth.cancelAuth() }
-                .font(.system(size: 10))
-                .foregroundColor(.secondary.opacity(0.3))
-                .buttonStyle(PlainButtonStyle())
         }
     }
     
@@ -470,9 +344,6 @@ struct SettingsView: View {
         var metrics: [MenuBarMetric] = []
         if anthropicAuth.isConnected {
             metrics.append(contentsOf: [.claude5Hour, .claudeWeeklyAll, .claudeWeeklyFable])
-        }
-        if githubAuth.isConnected {
-            metrics.append(.copilotPremium)
         }
         if metrics.isEmpty {
             return MenuBarMetric.allCases

@@ -2,9 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var claudeUsage = ClaudeUsageManager.shared
-    @StateObject private var copilotUsage = CopilotUsageManager.shared
     @StateObject private var anthropicAuth = AnthropicAuthManager.shared
-    @StateObject private var githubAuth = GitHubAuthManager.shared
     @State private var isRefreshing = false
     @State private var showSettings = false
     
@@ -24,7 +22,6 @@ struct ContentView: View {
         .environment(\.colorScheme, .dark)
         .onAppear {
             claudeUsage.startAutoRefresh()
-            copilotUsage.startAutoRefresh()
         }
     }
     
@@ -46,13 +43,8 @@ struct ContentView: View {
                 claudeSection
             }
 
-            // Copilot section
-            if githubAuth.isConnected {
-                copilotSection
-            }
-            
             // Not connected prompt
-            if !anthropicAuth.isConnected && !githubAuth.isConnected {
+            if !anthropicAuth.isConnected {
                 notConnectedView
             }
             
@@ -159,79 +151,6 @@ struct ContentView: View {
                 .frame(height: 1)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
-        }
-    }
-    
-    // MARK: - Copilot Section
-    
-    private var copilotSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Copilot")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.secondary.opacity(0.6))
-                
-                Spacer()
-                
-                Text(copilotUsage.lastUpdateText)
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary.opacity(0.3))
-                
-                Button(action: { copilotUsage.refresh() }) {
-                    Image(systemName: "arrow.clockwise")
-                        .foregroundColor(.secondary.opacity(0.3))
-                        .font(.system(size: 10))
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 12)
-            
-            switch copilotUsage.state {
-            case .notConnected:
-                EmptyView()
-            case .loading:
-                HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 24)
-            case .loaded(let usage):
-                copilotUsageView(usage)
-                    .padding(.horizontal, 24).padding(.bottom, 16)
-            case .error(let msg):
-                inlineError(msg) { copilotUsage.refresh() }
-                    .padding(.horizontal, 24).padding(.bottom, 16)
-            }
-        }
-    }
-    
-    // MARK: - Copilot Usage View
-    
-    private func copilotUsageView(_ usage: CopilotUsage) -> some View {
-        VStack(spacing: 8) {
-            GradientTile(
-                icon: "cpu",
-                title: "Premium Requests",
-                percentage: usage.percent,
-                detail: "\(usage.premiumRequestsUsed) / \(usage.premiumRequestsLimit) · resets in \(resetTimeString(until: copilotMonthlyResetDate(from: Date())))"
-            )
-            
-            // Model breakdown — clean from alt-3
-            if !usage.byModel.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(usage.byModel.prefix(5), id: \.model) { item in
-                        HStack {
-                            Text(item.model)
-                                .font(.system(size: 10))
-                                .foregroundColor(.secondary.opacity(0.5))
-                            Spacer()
-                            Text("\(item.count)")
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundColor(.secondary.opacity(0.5))
-                        }
-                    }
-                }
-                .padding(.top, 4)
-            }
         }
     }
     

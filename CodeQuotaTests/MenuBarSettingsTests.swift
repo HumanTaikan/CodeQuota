@@ -59,8 +59,8 @@ final class MenuBarSettingsTests: XCTestCase {
     
     func testIsVisible_hiddenMetricNotVisible() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = [.copilotPremium]
-        XCTAssertFalse(settings.isVisible(.copilotPremium))
+        settings.hiddenMetrics = [.claudeWeeklyFable]
+        XCTAssertFalse(settings.isVisible(.claudeWeeklyFable))
         XCTAssertTrue(settings.isVisible(.claude5Hour))
     }
     
@@ -69,16 +69,16 @@ final class MenuBarSettingsTests: XCTestCase {
     func testToggleVisibility_hideVisibleMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
 
-        settings.toggleVisibility(.copilotPremium)
-        XCTAssertTrue(settings.hiddenMetrics.contains(.copilotPremium))
+        settings.toggleVisibility(.claudeWeeklyFable)
+        XCTAssertTrue(settings.hiddenMetrics.contains(.claudeWeeklyFable))
     }
 
     func testToggleVisibility_unhideHiddenMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = [.copilotPremium]
+        settings.hiddenMetrics = [.claudeWeeklyFable]
 
-        settings.toggleVisibility(.copilotPremium)
-        XCTAssertFalse(settings.hiddenMetrics.contains(.copilotPremium))
+        settings.toggleVisibility(.claudeWeeklyFable)
+        XCTAssertFalse(settings.hiddenMetrics.contains(.claudeWeeklyFable))
     }
 
     func testToggleVisibility_cannotHideLastVisibleMetric() {
@@ -96,28 +96,26 @@ final class MenuBarSettingsTests: XCTestCase {
     
     func testMenuBarMetric_displayNames() {
         XCTAssertEqual(MenuBarMetric.claude5Hour.displayName, "Claude \u{2014} 5-Hour Session")
-        XCTAssertEqual(MenuBarMetric.copilotPremium.displayName, "Copilot \u{2014} Premium Requests")
+        XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.displayName, "Claude \u{2014} Weekly All Models")
+        XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.displayName, "Claude \u{2014} Weekly Fable")
     }
     
     func testMenuBarMetric_shortNames() {
         XCTAssertEqual(MenuBarMetric.claude5Hour.shortName, "5h")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.shortName, "Wk")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.shortName, "Fab")
-        XCTAssertEqual(MenuBarMetric.copilotPremium.shortName, "CP")
     }
     
     func testMenuBarMetric_providerNames() {
         XCTAssertEqual(MenuBarMetric.claude5Hour.providerName, "Claude")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.providerName, "Claude")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.providerName, "Claude")
-        XCTAssertEqual(MenuBarMetric.copilotPremium.providerName, "Copilot")
     }
     
     func testMenuBarMetric_rawValues() {
         XCTAssertEqual(MenuBarMetric.claude5Hour.rawValue, "claude_5hour")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.rawValue, "claude_weekly_all")
         XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.rawValue, "claude_weekly_fable")
-        XCTAssertEqual(MenuBarMetric.copilotPremium.rawValue, "copilot_premium")
     }
     
     func testMenuBarMetric_codable() throws {

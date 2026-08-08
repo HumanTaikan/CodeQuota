@@ -2,9 +2,7 @@ import SwiftUI
 
 struct UsageIconView: View {
     @StateObject private var claudeUsage = ClaudeUsageManager.shared
-    @StateObject private var copilotUsage = CopilotUsageManager.shared
     @StateObject private var anthropicAuth = AnthropicAuthManager.shared
-    @StateObject private var githubAuth = GitHubAuthManager.shared
     @StateObject private var settings = MenuBarSettings.shared
     
     var body: some View {
@@ -95,10 +93,6 @@ struct UsageIconView: View {
         case .claudeWeeklyFable:
             guard anthropicAuth.isConnected, case .loaded(let u) = claudeUsage.state else { return nil }
             return (metric, u.dailyFable.percent, u.dailyFable.resetAt)
-
-        case .copilotPremium:
-            guard githubAuth.isConnected, case .loaded(let u) = copilotUsage.state else { return nil }
-            return (metric, u.percent, copilotMonthlyResetDate(from: Date()))
         }
     }
 

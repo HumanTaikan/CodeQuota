@@ -4,14 +4,12 @@ enum MenuBarMetric: String, CaseIterable, Codable {
     case claude5Hour = "claude_5hour"
     case claudeWeeklyAll = "claude_weekly_all"
     case claudeWeeklyFable = "claude_weekly_fable"
-    case copilotPremium = "copilot_premium"
-    
+
     var displayName: String {
         switch self {
         case .claude5Hour: return "Claude — 5-Hour Session"
         case .claudeWeeklyAll: return "Claude — Weekly All Models"
         case .claudeWeeklyFable: return "Claude — Weekly Fable"
-        case .copilotPremium: return "Copilot — Premium Requests"
         }
     }
     
@@ -20,14 +18,12 @@ enum MenuBarMetric: String, CaseIterable, Codable {
         case .claude5Hour: return "5h"
         case .claudeWeeklyAll: return "Wk"
         case .claudeWeeklyFable: return "Fab"
-        case .copilotPremium: return "CP"
         }
     }
     
     var providerName: String {
         switch self {
         case .claude5Hour, .claudeWeeklyAll, .claudeWeeklyFable: return "Claude"
-        case .copilotPremium: return "Copilot"
         }
     }
 }
