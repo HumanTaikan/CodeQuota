@@ -76,35 +76,7 @@ struct SettingsView: View {
             // --- Updates ---
             updatesSection
                 .padding(.horizontal, 24)
-                .padding(.bottom, 16)
-            
-            // Thin divider
-            Rectangle()
-                .fill(Color.primary.opacity(0.06))
-                .frame(height: 1)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
-            
-            // Buy me a coffee
-            HStack {
-                Spacer()
-                Button(action: {
-                    if let url = URL(string: "https://ko-fi.com/P5P31U8CJQ") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "cup.and.saucer.fill")
-                            .font(.system(size: 10))
-                        Text("Buy me a coffee")
-                            .font(.system(size: 11))
-                    }
-                    .foregroundColor(violet)
-                }
-                .buttonStyle(PlainButtonStyle())
-                Spacer()
-            }
-            .padding(.bottom, 20)
+                .padding(.bottom, 20)
         }
     }
     
