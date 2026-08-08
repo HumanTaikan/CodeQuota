@@ -11,9 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Stamp version from git tag
         run: |
@@ -67,15 +68,19 @@ jobs:
           mv CodeQuota.zip "$GITHUB_WORKSPACE/CodeQuota-${{ github.ref_name }}.zip"
 
       - name: Sign update with Sparkle EdDSA
-        if: env.SPARKLE_PRIVATE_KEY != ''
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "::error::SPARKLE_PRIVATE_KEY secret is not set — the update would ship unverifiable"
+            exit 1
+          fi
+
           # Find Sparkle's sign_update tool from SPM artifacts
           SIGN_TOOL=$(find build -path "*/artifacts/sparkle/Sparkle/bin/sign_update" -type f 2>/dev/null | head -1)
           if [ -z "$SIGN_TOOL" ]; then
-            echo "::warning::sign_update tool not found in SPM artifacts, skipping EdDSA signing"
-            exit 0
+            echo "::error::sign_update tool not found in SPM artifacts"
+            exit 1
           fi
           chmod +x "$SIGN_TOOL"
 
@@ -91,60 +96,42 @@ jobs:
           echo "FILE_LENGTH=$FILE_LENGTH" >> "$GITHUB_ENV"
 
       - name: Update appcast.xml
-        if: env.ED_SIGNATURE != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          VERSION="${{ github.ref_name }}"
           VERSION_NUMBER="${VERSION#v}"
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${VERSION}/CodeQuota-${VERSION}.zip"
+          DOWNLOAD_URL="https://github.com/${REPOSITORY}/releases/download/${VERSION}/CodeQuota-${VERSION}.zip"
           PUB_DATE=$(date -u +"%a, %d %b %Y %H:%M:%S %z")
 
-          # Clone gh-pages branch
-          git clone --branch gh-pages --single-branch "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages-repo 2>/dev/null || {
-            echo "gh-pages branch not found, skipping appcast update"
-            exit 0
-          }
+          # Carry the previous releases forward: each release publishes the full feed,
+          # so past items keep the signature they were published with. Naming the tag
+          # avoids picking up a partially published release of this same run.
+          PREVIOUS_TAG=$(gh release list --repo "$REPOSITORY" --limit 20 \
+            --json tagName --jq "[.[].tagName | select(. != \"$VERSION\")] | first // empty")
 
-          cd gh-pages-repo
-
-          # Build the new item XML in a temp file
-          cat > /tmp/new_item.xml <<XMLEOF
-            <item>
-                <title>Version ${VERSION_NUMBER}</title>
-                <pubDate>${PUB_DATE}</pubDate>
-                <sparkle:version>${VERSION_NUMBER}</sparkle:version>
-                <sparkle:shortVersionString>${VERSION_NUMBER}</sparkle:shortVersionString>
-                <enclosure
-                    url="${DOWNLOAD_URL}"
-                    sparkle:edSignature="${ED_SIGNATURE}"
-                    length="${FILE_LENGTH}"
-                    type="application/octet-stream" />
-            </item>
-          XMLEOF
-
-          # Insert the new item before the closing </channel> tag
-          if [ -f appcast.xml ]; then
-            python3 -c "item=open('/tmp/new_item.xml').read(); xml=open('appcast.xml').read(); xml=xml.replace('    </channel>',item+'    </channel>'); open('appcast.xml','w').write(xml)"
+          if [ -n "$PREVIOUS_TAG" ]; then
+            gh release download "$PREVIOUS_TAG" --repo "$REPOSITORY" \
+              --pattern appcast.xml --output appcast.xml \
+              || echo "Release $PREVIOUS_TAG has no appcast asset — starting a new feed"
           else
-            echo "appcast.xml not found on gh-pages"
-            exit 0
+            echo "No previous release — starting a new feed"
           fi
 
-          # Commit and push
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add appcast.xml
-          git commit -m "Update appcast for ${VERSION}" || echo "No changes to commit"
-          git push
+          python3 scripts/append-appcast-item.py \
+            appcast.xml \
+            "$VERSION_NUMBER" \
+            "$PUB_DATE" \
+            "$DOWNLOAD_URL" \
+            "$ED_SIGNATURE" \
+            "$FILE_LENGTH"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             CodeQuota-*.dmg
             CodeQuota-*.zip
+            appcast.xml
           generate_release_notes: true
-
-      - name: Trigger website rebuild
-        run: curl -X POST "${{ secrets.VERCEL_DEPLOY_HOOK }}"
