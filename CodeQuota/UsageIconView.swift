@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct UsageIconView: View {
-    @StateObject private var claudeUsage = ClaudeUsageManager.shared
-    @StateObject private var anthropicAuth = AnthropicAuthManager.shared
+    @ObservedObject var store: AccountStore
     @StateObject private var settings = MenuBarSettings.shared
     
     var body: some View {
@@ -21,6 +20,12 @@ struct UsageIconView: View {
             } else {
                 ForEach(metrics) { entry in
                     HStack(spacing: 4) {
+                        if let marker = entry.accountMarker {
+                            RoundedRectangle(cornerRadius: 1.5)
+                                .fill(marker)
+                                .frame(width: 3, height: 12)
+                        }
+
                         Circle()
                             .fill(color(for: entry.percent))
                             .frame(width: 8, height: 8)
@@ -41,26 +46,38 @@ struct UsageIconView: View {
     }
 
     private struct MetricReading: Identifiable {
-        let metric: MenuBarMetric
+        let metric: MetricID
         let percent: Double
         let resetAt: Date?
-        // Metrics sharing a source and reset time show a single timer, after the last of the group.
+        // Metrics sharing an account and reset time show a single timer, after the last of the group.
         let showsResetTime: Bool
+        // Set on the first reading of each account, only when several accounts share the menu bar.
+        var accountMarker: Color?
 
-        var id: MenuBarMetric { metric }
+        var id: MetricID { metric }
     }
 
     private func visibleMetrics() -> [MetricReading] {
-        let raw = MenuBarMetric.allCases
-            .filter { settings.isVisible($0) }
-            .compactMap { rawReading(for: $0) }
+        let readings = groupedReadings()
+        let accountIDs = readings.map(\.metric.accountID)
+        guard Set(accountIDs).count > 1 else { return readings }
 
-        var groups: [[(metric: MenuBarMetric, percent: Double, resetAt: Date?)]] = []
-        for reading in raw {
+        return readings.enumerated().map { index, reading in
+            var marked = reading
+            if index == 0 || accountIDs[index - 1] != reading.metric.accountID {
+                marked.accountMarker = store.sessions.first { $0.id == reading.metric.accountID }?.account.color
+            }
+            return marked
+        }
+    }
+
+    private func groupedReadings() -> [MetricReading] {
+        var groups: [[(metric: MetricID, bucket: UsageBucket)]] = []
+        for reading in pinnedReadings() {
             if let lastGroup = groups.last,
                let reference = lastGroup.first,
-               reference.metric.providerName == reading.metric.providerName,
-               resetTimeString(until: reference.resetAt) == resetTimeString(until: reading.resetAt) {
+               reference.metric.accountID == reading.metric.accountID,
+               resetTimeString(until: reference.bucket.resetAt) == resetTimeString(until: reading.bucket.resetAt) {
                 groups[groups.count - 1].append(reading)
             } else {
                 groups.append([reading])
@@ -72,27 +89,20 @@ struct UsageIconView: View {
                 let isLastOfGroup = index == group.count - 1
                 return MetricReading(
                     metric: reading.metric,
-                    percent: reading.percent,
-                    resetAt: reading.resetAt,
-                    showsResetTime: isLastOfGroup && reading.resetAt != nil
+                    percent: reading.bucket.percent,
+                    resetAt: reading.bucket.resetAt,
+                    showsResetTime: isLastOfGroup && reading.bucket.resetAt != nil
                 )
             }
         }
     }
 
-    private func rawReading(for metric: MenuBarMetric) -> (metric: MenuBarMetric, percent: Double, resetAt: Date?)? {
-        switch metric {
-        case .claude5Hour:
-            guard anthropicAuth.isConnected, case .loaded(let u) = claudeUsage.state else { return nil }
-            return (metric, u.fiveHour.percent, u.fiveHour.resetAt)
-
-        case .claudeWeeklyAll:
-            guard anthropicAuth.isConnected, case .loaded(let u) = claudeUsage.state else { return nil }
-            return (metric, u.dailyAllModels.percent, u.dailyAllModels.resetAt)
-
-        case .claudeWeeklyFable:
-            guard anthropicAuth.isConnected, case .loaded(let u) = claudeUsage.state else { return nil }
-            return (metric, u.dailyFable.percent, u.dailyFable.resetAt)
+    private func pinnedReadings() -> [(metric: MetricID, bucket: UsageBucket)] {
+        store.sessions.flatMap { session -> [(metric: MetricID, bucket: UsageBucket)] in
+            guard session.isConnected, case .loaded(let metrics) = session.state else { return [] }
+            return metrics
+                .map { (metric: MetricID(accountID: session.id, key: $0.key), bucket: $0.bucket) }
+                .filter { settings.isPinned($0.metric) }
         }
     }
 

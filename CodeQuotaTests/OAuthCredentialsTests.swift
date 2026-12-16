@@ -51,4 +51,36 @@ final class OAuthCredentialsTests: XCTestCase {
         XCTAssertEqual(decoded.refreshToken, original.refreshToken)
         XCTAssertEqual(decoded.expiresAt, original.expiresAt)
     }
+
+    // MARK: - init(tokenResponse:)
+
+    func testTokenResponse_readsTokensAndLifetime() {
+        let now = Date(timeIntervalSince1970: 1700000000)
+        let creds = OAuthCredentials(
+            tokenResponse: ["access_token": "a", "refresh_token": "r", "expires_in": 28800],
+            now: now
+        )
+        XCTAssertEqual(creds?.accessToken, "a")
+        XCTAssertEqual(creds?.refreshToken, "r")
+        XCTAssertEqual(creds?.expiresAt, now.addingTimeInterval(28800))
+    }
+
+    func testTokenResponse_missingLifetime_defaultsToOneHour() {
+        let now = Date(timeIntervalSince1970: 1700000000)
+        let creds = OAuthCredentials(tokenResponse: ["access_token": "a", "refresh_token": "r"], now: now)
+        XCTAssertEqual(creds?.expiresAt, now.addingTimeInterval(3600))
+    }
+
+    func testTokenResponse_missingRefreshToken_usesFallback() {
+        let creds = OAuthCredentials(tokenResponse: ["access_token": "a"], fallbackRefreshToken: "old")
+        XCTAssertEqual(creds?.refreshToken, "old")
+    }
+
+    func testTokenResponse_missingRefreshTokenWithoutFallback_returnsNil() {
+        XCTAssertNil(OAuthCredentials(tokenResponse: ["access_token": "a"]))
+    }
+
+    func testTokenResponse_missingAccessToken_returnsNil() {
+        XCTAssertNil(OAuthCredentials(tokenResponse: ["refresh_token": "r"], fallbackRefreshToken: "old"))
+    }
 }

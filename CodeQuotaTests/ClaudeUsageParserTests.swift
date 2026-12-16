@@ -155,81 +155,67 @@ final class ClaudeUsageParserTests: XCTestCase {
     }
     
     // MARK: - parseResponse (full JSON)
+
+    private func parsedMetrics(_ dict: [String: Any], file: StaticString = #filePath, line: UInt = #line) -> [UsageMetric] {
+        switch ClaudeUsageParser.parseResponse(jsonData(dict)) {
+        case .success(let metrics):
+            return metrics
+        case .failure(let error):
+            XCTFail("Expected success, got failure: \(error)", file: file, line: line)
+            return []
+        }
+    }
+
+    private func percent(_ metrics: [UsageMetric], _ key: String) -> Double? {
+        metrics.first { $0.key == key }?.bucket.percent
+    }
+
+    private let fableKey = MetricKey.weeklyScoped(model: "Fable")
     
     func testParseResponse_wellFormedNestedResponse() {
-        let data = jsonData([
+        let metrics = parsedMetrics([
             "five_hour": ["utilization": 0.25, "reset_at": "2025-06-15T12:30:00Z"],
             "seven_day": ["utilization": 0.50],
             "seven_day_fable": ["utilization": 0.10]
         ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 0.25)
-            XCTAssertEqual(usage.dailyAllModels.percent, 0.50)
-            XCTAssertEqual(usage.dailyFable.percent, 0.10)
-            XCTAssertNotNil(usage.fiveHour.resetAt)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+
+        XCTAssertEqual(metrics.map(\.key), [MetricKey.fiveHour, MetricKey.weeklyAll, fableKey])
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 0.25)
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyAll), 0.50)
+        XCTAssertEqual(percent(metrics, fableKey), 0.10)
+        XCTAssertNotNil(metrics.first?.bucket.resetAt)
     }
     
     func testParseResponse_alternativeKeyNames() {
-        let data = jsonData([
+        let metrics = parsedMetrics([
             "short_term": ["utilization": 0.30],
             "long_term": ["utilization": 0.60],
             "fable": ["utilization": 0.15]
         ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 0.30)
-            XCTAssertEqual(usage.dailyAllModels.percent, 0.60)
-            XCTAssertEqual(usage.dailyFable.percent, 0.15)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 0.30)
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyAll), 0.60)
+        XCTAssertEqual(percent(metrics, fableKey), 0.15)
     }
     
     func testParseResponse_camelCaseKeys() {
-        let data = jsonData([
+        let metrics = parsedMetrics([
             "fiveHour": ["utilization": 0.20],
             "sevenDayAll": ["utilization": 0.40],
             "sevenDayFable": ["utilization": 0.05]
         ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 0.20)
-            XCTAssertEqual(usage.dailyAllModels.percent, 0.40)
-            XCTAssertEqual(usage.dailyFable.percent, 0.05)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 0.20)
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyAll), 0.40)
+        XCTAssertEqual(percent(metrics, fableKey), 0.05)
     }
     
-    func testParseResponse_partialKeys_missingBucketsDefaultToZero() {
-        // Only five_hour present — others should default to 0
-        let data = jsonData([
-            "five_hour": ["utilization": 0.80]
-        ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 0.80)
-            XCTAssertEqual(usage.dailyAllModels.percent, 0)
-            XCTAssertEqual(usage.dailyFable.percent, 0)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+    func testParseResponse_partialKeys_sessionAndWeeklyDefaultToZero_noScopedMetric() {
+        let metrics = parsedMetrics(["five_hour": ["utilization": 0.80]])
+
+        XCTAssertEqual(metrics.map(\.key), [MetricKey.fiveHour, MetricKey.weeklyAll])
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 0.80)
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyAll), 0)
     }
     
     func testParseResponse_invalidJSON_returnsFailure() {
@@ -261,29 +247,19 @@ final class ClaudeUsageParserTests: XCTestCase {
         }
     }
     
-    func testParseResponse_dynamicFallback_unknownBucketKeys() {
-        // No known key names, but values are valid bucket dicts
-        let data = jsonData([
+    func testParseResponse_dynamicFallback_keepsUnknownBucketKeysSorted() {
+        let metrics = parsedMetrics([
+            "gamma_bucket": ["utilization": 0.30],
             "alpha_bucket": ["utilization": 0.10],
-            "beta_bucket": ["utilization": 0.20],
-            "gamma_bucket": ["utilization": 0.30]
+            "beta_bucket": ["utilization": 0.20]
         ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            // Sorted alphabetically: alpha=0.10, beta=0.20, gamma=0.30
-            XCTAssertEqual(usage.fiveHour.percent, 0.10)
-            XCTAssertEqual(usage.dailyAllModels.percent, 0.20)
-            XCTAssertEqual(usage.dailyFable.percent, 0.30)
-        case .failure(let error):
-            XCTFail("Expected success via dynamic fallback, got failure: \(error)")
-        }
+
+        XCTAssertEqual(metrics.map(\.key), ["alpha_bucket", "beta_bucket", "gamma_bucket"])
+        XCTAssertEqual(metrics.map(\.bucket.percent), [0.10, 0.20, 0.30])
     }
     
     func testParseResponse_fableFromScopedWeeklyLimit() {
-        let data = jsonData([
+        let metrics = parsedMetrics([
             "five_hour": ["utilization": 25.0, "resets_at": "2026-07-22T11:59:59Z"],
             "seven_day": ["utilization": 79.0, "resets_at": "2026-07-23T01:00:00Z"],
             "seven_day_fable": NSNull(),
@@ -305,40 +281,62 @@ final class ClaudeUsageParserTests: XCTestCase {
             ]
         ])
 
-        let result = ClaudeUsageParser.parseResponse(data)
-
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 25.0)
-            XCTAssertEqual(usage.dailyAllModels.percent, 79.0)
-            XCTAssertEqual(usage.dailyFable.percent, 96.0)
-            XCTAssertNotNil(usage.dailyFable.resetAt)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+        XCTAssertEqual(metrics.map(\.key), [MetricKey.fiveHour, MetricKey.weeklyAll, fableKey])
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 25.0)
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyAll), 79.0)
+        XCTAssertEqual(percent(metrics, fableKey), 96.0)
+        XCTAssertNotNil(metrics.last?.bucket.resetAt)
     }
 
-    func testParseScopedWeeklyLimit_noMatchingModel_returnsNil() {
+    func testParseResponse_oneMetricPerScopedModel_inResponseOrder() {
+        let metrics = parsedMetrics([
+            "five_hour": ["utilization": 10.0],
+            "seven_day": ["utilization": 20.0],
+            "limits": [
+                ["kind": "weekly_scoped", "percent": 40, "scope": ["model": ["display_name": "Opus"]]],
+                ["kind": "weekly_scoped", "percent": 96, "scope": ["model": ["display_name": "Fable"]]]
+            ]
+        ])
+
+        XCTAssertEqual(metrics.map(\.key), [
+            MetricKey.fiveHour,
+            MetricKey.weeklyAll,
+            MetricKey.weeklyScoped(model: "Opus"),
+            fableKey,
+        ])
+        XCTAssertEqual(percent(metrics, MetricKey.weeklyScoped(model: "Opus")), 40)
+    }
+
+    func testParseResponse_scopedLimitsWin_overFlatFableKey() {
+        let metrics = parsedMetrics([
+            "five_hour": ["utilization": 10.0],
+            "seven_day_fable": ["utilization": 5.0],
+            "limits": [
+                ["kind": "weekly_scoped", "percent": 96, "scope": ["model": ["display_name": "Fable"]]]
+            ]
+        ])
+
+        XCTAssertEqual(metrics.filter { $0.key == fableKey }.count, 1)
+        XCTAssertEqual(percent(metrics, fableKey), 96)
+    }
+
+    func testParseScopedWeeklyLimits_ignoresOtherKindsAndUnscopedEntries() {
         let json: [String: Any] = [
             "limits": [
-                ["kind": "weekly_all", "percent": 50, "scope": NSNull()]
+                ["kind": "weekly_all", "percent": 50, "scope": NSNull()],
+                ["kind": "session", "percent": 30, "scope": ["model": ["display_name": "Opus"]]],
+                ["kind": "weekly_scoped", "percent": 70, "scope": ["model": NSNull(), "surface": "code"]]
             ]
         ]
-        XCTAssertNil(ClaudeUsageParser.parseScopedWeeklyLimit(json, modelDisplayName: "Fable"))
+        XCTAssertTrue(ClaudeUsageParser.parseScopedWeeklyLimits(json).isEmpty)
+    }
+
+    func testParseScopedWeeklyLimits_noLimitsArray_returnsEmpty() {
+        XCTAssertTrue(ClaudeUsageParser.parseScopedWeeklyLimits(["five_hour": ["utilization": 1.0]]).isEmpty)
     }
 
     func testParseResponse_clampsValues() {
-        let data = jsonData([
-            "five_hour": ["utilization": 150.0] // Should be clamped to 100
-        ])
-        
-        let result = ClaudeUsageParser.parseResponse(data)
-        
-        switch result {
-        case .success(let usage):
-            XCTAssertEqual(usage.fiveHour.percent, 100)
-        case .failure(let error):
-            XCTFail("Expected success, got failure: \(error)")
-        }
+        let metrics = parsedMetrics(["five_hour": ["utilization": 150.0]])
+        XCTAssertEqual(percent(metrics, MetricKey.fiveHour), 100)
     }
 }

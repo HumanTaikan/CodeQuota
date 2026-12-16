@@ -5,13 +5,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var panel: NSPanel!
     private var eventMonitor: Any?
+    private var accountStore: AccountStore!
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LegacyDefaultsMigration.run(defaults: .standard)
+        accountStore = AccountStore(defaults: .standard, menuBarSettings: .shared)
+
         // Create status bar item
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         
         if let button = statusItem.button {
-            let iconView = UsageIconView()
+            let iconView = UsageIconView(store: accountStore)
             let hostingView = ClickThroughHostingView(rootView: iconView)
             hostingView.translatesAutoresizingMaskIntoConstraints = false
             button.addSubview(hostingView)
@@ -39,7 +43,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         panel.hasShadow = true
         panel.isOpaque = false
         
-        let contentView = ContentView()
+        let contentView = ContentView(store: accountStore)
             .environment(\.colorScheme, .dark)
         let hostingController = NSHostingController(rootView: contentView)
         panel.contentViewController = hostingController

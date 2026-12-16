@@ -7,19 +7,23 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EE0000070000000000000001 /* AnthropicProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0000080000000000000001 /* AnthropicProfile.swift */; };
+		EE0000050000000000000001 /* LegacyDefaultsMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0000060000000000000001 /* LegacyDefaultsMigration.swift */; };
+		EE0000030000000000000001 /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0000040000000000000001 /* AccountStore.swift */; };
+		EE0000010000000000000001 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0000020000000000000001 /* Account.swift */; };
 		AA0000010000000000000001 /* CodeQuotaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000001 /* CodeQuotaApp.swift */; };
 		AA0000030000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000040000000000000001 /* AppDelegate.swift */; };
 		AA0000050000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000060000000000000001 /* ContentView.swift */; };
 		AA0000070000000000000001 /* UsageIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000080000000000000001 /* UsageIconView.swift */; };
-		AA0000090000000000000001 /* ClaudeUsageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000100000000000000001 /* ClaudeUsageManager.swift */; };
-		BB0000010000000000000001 /* AnthropicAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* AnthropicAuthManager.swift */; };
+		AA0000090000000000000001 /* AccountSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000100000000000000001 /* AccountSession.swift */; };
+		BB0000010000000000000001 /* AnthropicOAuthFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* AnthropicOAuthFlow.swift */; };
 		BB0000030000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000040000000000000001 /* SettingsView.swift */; };
 		C3A6C1A32F427B6000C57C8F /* ClaudeUsageParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */; };
 		C3A6C1A52F427B6000C57C8F /* PKCEHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */; };
 		C3A6C1F12F50000000C57C8F /* OAuthLoopbackServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */; };
 		C3A6C1E62F42944300C57C8F /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = C3A6C1E52F42944300C57C8F /* Sparkle */; };
 		C3A6C1E82F42948600C57C8F /* UpdaterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1E72F42948600C57C8F /* UpdaterViewModel.swift */; };
-		CC0000050000000000000001 /* MenuBarMetric.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000060000000000000001 /* MenuBarMetric.swift */; };
+		CC0000050000000000000001 /* MenuBarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000060000000000000001 /* MenuBarSettings.swift */; };
 		DD0000010000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DD0000020000000000000001 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -34,21 +38,25 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		EE0000080000000000000001 /* AnthropicProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicProfile.swift; sourceTree = "<group>"; };
+		EE0000060000000000000001 /* LegacyDefaultsMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyDefaultsMigration.swift; sourceTree = "<group>"; };
+		EE0000040000000000000001 /* AccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStore.swift; sourceTree = "<group>"; };
+		EE0000020000000000000001 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		AA0000020000000000000001 /* CodeQuotaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeQuotaApp.swift; sourceTree = "<group>"; };
 		AA0000040000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AA0000060000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AA0000080000000000000001 /* UsageIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageIconView.swift; sourceTree = "<group>"; };
-		AA0000100000000000000001 /* ClaudeUsageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeUsageManager.swift; sourceTree = "<group>"; };
+		AA0000100000000000000001 /* AccountSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSession.swift; sourceTree = "<group>"; };
 		AA0000110000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000120000000000000001 /* CodeQuota.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CodeQuota.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		BB0000020000000000000001 /* AnthropicAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicAuthManager.swift; sourceTree = "<group>"; };
+		BB0000020000000000000001 /* AnthropicOAuthFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicOAuthFlow.swift; sourceTree = "<group>"; };
 		BB0000040000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeUsageParser.swift; sourceTree = "<group>"; };
 		C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PKCEHelper.swift; sourceTree = "<group>"; };
 		C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthLoopbackServer.swift; sourceTree = "<group>"; };
 		C3A6C1AA2F427BCA00C57C8F /* CodeQuotaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CodeQuotaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3A6C1E72F42948600C57C8F /* UpdaterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterViewModel.swift; sourceTree = "<group>"; };
-		CC0000060000000000000001 /* MenuBarMetric.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarMetric.swift; sourceTree = "<group>"; };
+		CC0000060000000000000001 /* MenuBarSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarSettings.swift; sourceTree = "<group>"; };
 		DD0000020000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -93,10 +101,14 @@
 				AA0000040000000000000001 /* AppDelegate.swift */,
 				AA0000060000000000000001 /* ContentView.swift */,
 				AA0000080000000000000001 /* UsageIconView.swift */,
-				AA0000100000000000000001 /* ClaudeUsageManager.swift */,
-				BB0000020000000000000001 /* AnthropicAuthManager.swift */,
+				AA0000100000000000000001 /* AccountSession.swift */,
+				BB0000020000000000000001 /* AnthropicOAuthFlow.swift */,
+				EE0000080000000000000001 /* AnthropicProfile.swift */,
+				EE0000060000000000000001 /* LegacyDefaultsMigration.swift */,
+				EE0000040000000000000001 /* AccountStore.swift */,
+				EE0000020000000000000001 /* Account.swift */,
 				BB0000040000000000000001 /* SettingsView.swift */,
-				CC0000060000000000000001 /* MenuBarMetric.swift */,
+				CC0000060000000000000001 /* MenuBarSettings.swift */,
 				C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */,
 				C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */,
 				C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */,
@@ -233,14 +245,18 @@
 				AA0000030000000000000001 /* AppDelegate.swift in Sources */,
 				AA0000050000000000000001 /* ContentView.swift in Sources */,
 				AA0000070000000000000001 /* UsageIconView.swift in Sources */,
-				AA0000090000000000000001 /* ClaudeUsageManager.swift in Sources */,
-				BB0000010000000000000001 /* AnthropicAuthManager.swift in Sources */,
+				AA0000090000000000000001 /* AccountSession.swift in Sources */,
+				BB0000010000000000000001 /* AnthropicOAuthFlow.swift in Sources */,
+				EE0000070000000000000001 /* AnthropicProfile.swift in Sources */,
+				EE0000050000000000000001 /* LegacyDefaultsMigration.swift in Sources */,
+				EE0000030000000000000001 /* AccountStore.swift in Sources */,
+				EE0000010000000000000001 /* Account.swift in Sources */,
 				BB0000030000000000000001 /* SettingsView.swift in Sources */,
 				C3A6C1A32F427B6000C57C8F /* ClaudeUsageParser.swift in Sources */,
 				C3A6C1E82F42948600C57C8F /* UpdaterViewModel.swift in Sources */,
 				C3A6C1A52F427B6000C57C8F /* PKCEHelper.swift in Sources */,
 				C3A6C1F12F50000000C57C8F /* OAuthLoopbackServer.swift in Sources */,
-				CC0000050000000000000001 /* MenuBarMetric.swift in Sources */,
+				CC0000050000000000000001 /* MenuBarSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

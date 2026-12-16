@@ -2,126 +2,125 @@ import XCTest
 @testable import CodeQuota
 
 final class MenuBarSettingsTests: XCTestCase {
-    
+
     private var testDefaults: UserDefaults!
-    
+    private let accountID = UUID()
+    private let otherAccountID = UUID()
+
+    private var fiveHour: MetricID { MetricID(accountID: accountID, key: MetricKey.fiveHour) }
+    private var weeklyAll: MetricID { MetricID(accountID: accountID, key: MetricKey.weeklyAll) }
+    private var otherFiveHour: MetricID { MetricID(accountID: otherAccountID, key: MetricKey.fiveHour) }
+
     override func setUp() {
         super.setUp()
         testDefaults = UserDefaults(suiteName: "com.codequota.tests.\(name)")!
-        // Clear all test keys
         testDefaults.removePersistentDomain(forName: "com.codequota.tests.\(name)")
     }
-    
+
     override func tearDown() {
         testDefaults.removePersistentDomain(forName: "com.codequota.tests.\(name)")
         testDefaults = nil
         super.tearDown()
     }
-    
+
     // MARK: - Defaults
 
-    func testDefaultHiddenMetrics_isEmpty() {
+    func testDefaultPinnedMetrics_isEmpty() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        XCTAssertTrue(settings.hiddenMetrics.isEmpty)
+        XCTAssertTrue(settings.pinnedMetrics.isEmpty)
     }
-    
+
     func testDefaultShowResetTime_isTrue() {
         let settings = MenuBarSettings(defaults: testDefaults)
         XCTAssertTrue(settings.showResetTime)
     }
-    
+
     // MARK: - Persistence
 
     func testShowResetTime_persistsToDefaults() {
         let settings = MenuBarSettings(defaults: testDefaults)
         settings.showResetTime = false
-        
+
         XCTAssertFalse(testDefaults.bool(forKey: MenuBarSettings.showResetTimeKey))
     }
-    
-    func testHiddenMetrics_persistsToDefaults() {
+
+    func testPinnedMetrics_survivesReload() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = [.claudeWeeklyAll, .claudeWeeklyFable]
-        
-        let raw = testDefaults.stringArray(forKey: MenuBarSettings.hiddenKey)
-        XCTAssertNotNil(raw)
-        XCTAssertEqual(Set(raw!), Set(["claude_weekly_all", "claude_weekly_fable"]))
+        settings.pinnedMetrics = [fiveHour, weeklyAll]
+
+        let reloaded = MenuBarSettings(defaults: testDefaults)
+        XCTAssertEqual(reloaded.pinnedMetrics, [fiveHour, weeklyAll])
     }
-    
-    // MARK: - isVisible
-    
-    func testIsVisible_defaultAllVisible() {
+
+    func testPinnedMetrics_unreadableData_startsEmpty() {
+        testDefaults.set(Data("garbage".utf8), forKey: MenuBarSettings.pinnedKey)
         let settings = MenuBarSettings(defaults: testDefaults)
-        for metric in MenuBarMetric.allCases {
-            XCTAssertTrue(settings.isVisible(metric), "\(metric) should be visible by default")
-        }
+        XCTAssertTrue(settings.pinnedMetrics.isEmpty)
     }
-    
-    func testIsVisible_hiddenMetricNotVisible() {
+
+    // MARK: - Pinning
+
+    func testPin_addsMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = [.claudeWeeklyFable]
-        XCTAssertFalse(settings.isVisible(.claudeWeeklyFable))
-        XCTAssertTrue(settings.isVisible(.claude5Hour))
+        settings.pin(fiveHour)
+        XCTAssertTrue(settings.isPinned(fiveHour))
+        XCTAssertFalse(settings.isPinned(weeklyAll))
     }
-    
-    // MARK: - toggleVisibility
 
-    func testToggleVisibility_hideVisibleMetric() {
+    func testTogglePin_pinsUnpinnedMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
+        settings.pinnedMetrics = [fiveHour]
 
-        settings.toggleVisibility(.claudeWeeklyFable)
-        XCTAssertTrue(settings.hiddenMetrics.contains(.claudeWeeklyFable))
+        settings.togglePin(weeklyAll)
+        XCTAssertTrue(settings.isPinned(weeklyAll))
     }
 
-    func testToggleVisibility_unhideHiddenMetric() {
+    func testTogglePin_unpinsPinnedMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = [.claudeWeeklyFable]
+        settings.pinnedMetrics = [fiveHour, weeklyAll]
 
-        settings.toggleVisibility(.claudeWeeklyFable)
-        XCTAssertFalse(settings.hiddenMetrics.contains(.claudeWeeklyFable))
+        settings.togglePin(weeklyAll)
+        XCTAssertFalse(settings.isPinned(weeklyAll))
     }
 
-    func testToggleVisibility_cannotHideLastVisibleMetric() {
+    func testTogglePin_cannotUnpinLastPinnedMetric() {
         let settings = MenuBarSettings(defaults: testDefaults)
-        settings.hiddenMetrics = Set(MenuBarMetric.allCases).subtracting([.claude5Hour])
+        settings.pinnedMetrics = [fiveHour]
 
-        settings.toggleVisibility(.claude5Hour) // Should be a no-op
-
-        XCTAssertFalse(settings.hiddenMetrics.contains(.claude5Hour))
-        XCTAssertTrue(settings.isVisible(.claude5Hour))
+        settings.togglePin(fiveHour)
+        XCTAssertTrue(settings.isPinned(fiveHour))
     }
 
+    func testUnpinAll_removesOnlyThatAccount() {
+        let settings = MenuBarSettings(defaults: testDefaults)
+        settings.pinnedMetrics = [fiveHour, weeklyAll, otherFiveHour]
 
-    // MARK: - MenuBarMetric properties
-    
-    func testMenuBarMetric_displayNames() {
-        XCTAssertEqual(MenuBarMetric.claude5Hour.displayName, "Claude \u{2014} 5-Hour Session")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.displayName, "Claude \u{2014} Weekly All Models")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.displayName, "Claude \u{2014} Weekly Fable")
+        settings.unpinAll(of: accountID)
+        XCTAssertEqual(settings.pinnedMetrics, [otherFiveHour])
     }
-    
-    func testMenuBarMetric_shortNames() {
-        XCTAssertEqual(MenuBarMetric.claude5Hour.shortName, "5h")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.shortName, "Wk")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.shortName, "Fab")
+
+    // MARK: - MetricKey
+
+    func testMetricKey_titles() {
+        XCTAssertEqual(MetricKey.title(of: MetricKey.fiveHour), "5-Hour Session")
+        XCTAssertEqual(MetricKey.title(of: MetricKey.weeklyAll), "Weekly All Models")
+        XCTAssertEqual(MetricKey.title(of: MetricKey.weeklyScoped(model: "Fable")), "Weekly Fable")
+        XCTAssertEqual(MetricKey.title(of: "alpha_bucket"), "alpha_bucket")
     }
-    
-    func testMenuBarMetric_providerNames() {
-        XCTAssertEqual(MenuBarMetric.claude5Hour.providerName, "Claude")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.providerName, "Claude")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.providerName, "Claude")
+
+    func testMetricKey_tileTitles() {
+        XCTAssertEqual(MetricKey.tileTitle(of: MetricKey.weeklyAll), "Weekly All")
+        XCTAssertEqual(MetricKey.tileTitle(of: MetricKey.weeklyScoped(model: "Opus")), "Opus")
     }
-    
-    func testMenuBarMetric_rawValues() {
-        XCTAssertEqual(MenuBarMetric.claude5Hour.rawValue, "claude_5hour")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyAll.rawValue, "claude_weekly_all")
-        XCTAssertEqual(MenuBarMetric.claudeWeeklyFable.rawValue, "claude_weekly_fable")
+
+    func testMetricKey_scopedModel() {
+        XCTAssertEqual(MetricKey.weeklyScoped(model: "Fable"), "weekly_scoped:Fable")
+        XCTAssertEqual(MetricKey.scopedModel(of: "weekly_scoped:Fable"), "Fable")
+        XCTAssertNil(MetricKey.scopedModel(of: MetricKey.fiveHour))
     }
-    
-    func testMenuBarMetric_codable() throws {
-        let original = MenuBarMetric.claudeWeeklyFable
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(MenuBarMetric.self, from: data)
-        XCTAssertEqual(decoded, original)
+
+    func testMetricID_codable() throws {
+        let data = try JSONEncoder().encode(fiveHour)
+        XCTAssertEqual(try JSONDecoder().decode(MetricID.self, from: data), fiveHour)
     }
 }

@@ -5,14 +5,17 @@ import AppKit
 private let violet = Color(red: 0.49, green: 0.42, blue: 0.96)
 
 struct SettingsView: View {
-    @ObservedObject var anthropicAuth = AnthropicAuthManager.shared
+    @ObservedObject var store: AccountStore
     @ObservedObject var menuBarSettings = MenuBarSettings.shared
     @ObservedObject var updater = UpdaterViewModel.shared!
     @State private var anthropicCode: String = ""
     @State private var anthropicURL: URL?
-    @State private var showingAnthropicFlow = false
+    @State private var renamingID: UUID?
+    @State private var draftName: String = ""
     
     var onDismiss: () -> Void
+
+    private var anthropicAuth: AnthropicOAuthFlow { store.claudeSignIn }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,68 +87,115 @@ struct SettingsView: View {
     
     private var accountsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // Claude row
-            claudeRow
-            
-            // Auth flow expands inline below Claude row
-            if showingAnthropicFlow && !anthropicAuth.isConnected {
+            Text("ACCOUNTS")
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(1.5)
+                .foregroundColor(.secondary.opacity(0.3))
+                .padding(.bottom, 2)
+
+            ForEach(store.sessions) { session in
+                accountRow(session)
+            }
+
+            if anthropicAuth.isActive {
                 anthropicAuthFlow
                     .padding(.leading, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 4)
+                    .padding(.vertical, 4)
+            } else {
+                Button(action: startClaudeSignIn) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 9, weight: .semibold))
+                        Text("Add Claude account")
+                            .font(.system(size: 11))
+                    }
+                    .foregroundColor(violet)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .padding(.top, 2)
             }
         }
     }
     
-    // MARK: - Claude Row
+    // MARK: - Account Row
     
-    private var claudeRow: some View {
+    private func accountRow(_ session: AccountSession) -> some View {
         HStack(spacing: 8) {
-            // Status pip
             Circle()
-                .fill(anthropicAuth.isConnected ? violet : Color.primary.opacity(0.15))
+                .fill(session.isConnected ? session.account.color : Color.primary.opacity(0.15))
                 .frame(width: 7, height: 7)
-            
-            if anthropicAuth.isConnected {
-                Text("Anthropic")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.7))
-                
-                Spacer()
-                
-                Button(action: {
-                    anthropicAuth.disconnect()
-                    showingAnthropicFlow = false
-                    anthropicCode = ""
-                }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundColor(.secondary.opacity(0.3))
-                        .frame(width: 18, height: 18)
-                        .background(Color.primary.opacity(0.06))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(PlainButtonStyle())
-            } else {
-                Text("Anthropic")
+
+            if renamingID == session.id {
+                TextField(session.account.autoLabel, text: $draftName)
+                    .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
+                    .onSubmit { commitRename(of: session) }
+
+                Button("Save") { commitRename(of: session) }
+                    .font(.system(size: 11))
+                    .foregroundColor(violet)
+                    .buttonStyle(PlainButtonStyle())
+
+                Button("Cancel") { renamingID = nil }
+                    .font(.system(size: 10))
                     .foregroundColor(.secondary.opacity(0.4))
-                
+                    .buttonStyle(PlainButtonStyle())
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.name(of: session))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(session.isConnected ? .primary.opacity(0.7) : .secondary.opacity(0.4))
+                    if let detail = session.account.detail {
+                        Text(detail)
+                            .font(.system(size: 9))
+                            .foregroundColor(.secondary.opacity(0.35))
+                            .lineLimit(1)
+                    }
+                }
+
                 Spacer()
-                
-                Button(action: {
-                    anthropicURL = nil
-                    anthropicAuth.startBrowserSignIn { url in _ = NSWorkspace.shared.open(url) }
-                    showingAnthropicFlow = true
-                }) {
-                    Text("Connect")
+
+                if !session.isConnected && !anthropicAuth.isActive {
+                    Button("Reconnect", action: startClaudeSignIn)
                         .font(.system(size: 11))
                         .foregroundColor(violet)
+                        .buttonStyle(PlainButtonStyle())
                 }
-                .buttonStyle(PlainButtonStyle())
+
+                circleIconButton("pencil") {
+                    draftName = session.account.customLabel ?? ""
+                    renamingID = session.id
+                }
+
+                circleIconButton("xmark") {
+                    store.remove(session)
+                }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
+    }
+
+    private func circleIconButton(_ systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundColor(.secondary.opacity(0.3))
+                .frame(width: 18, height: 18)
+                .background(Color.primary.opacity(0.06))
+                .clipShape(Circle())
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+
+    private func commitRename(of session: AccountSession) {
+        store.rename(session, to: draftName)
+        renamingID = nil
+    }
+
+    private func startClaudeSignIn() {
+        anthropicURL = nil
+        anthropicCode = ""
+        anthropicAuth.startBrowserSignIn { url in _ = NSWorkspace.shared.open(url) }
     }
     
     // MARK: - Anthropic Auth Flow (inline)
@@ -158,6 +208,10 @@ struct SettingsView: View {
                 manualSignInSteps
             }
 
+            Text("Needs a paid Claude plan (Pro, Max, Team or Enterprise).")
+                .font(.system(size: 10))
+                .foregroundColor(.secondary.opacity(0.35))
+
             if let error = anthropicAuth.authError {
                 Text(error)
                     .font(.system(size: 10))
@@ -166,11 +220,9 @@ struct SettingsView: View {
             }
 
             Button("Cancel") {
-                anthropicAuth.cancelBrowserSignIn()
-                showingAnthropicFlow = false
+                anthropicAuth.resetSignIn()
                 anthropicURL = nil
                 anthropicCode = ""
-                anthropicAuth.authError = nil
             }
             .font(.system(size: 10))
             .foregroundColor(.secondary.opacity(0.3))
@@ -180,13 +232,13 @@ struct SettingsView: View {
 
     private var browserSignInStatus: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                if anthropicAuth.isWaitingForBrowser || anthropicAuth.isExchangingCode {
+            if anthropicAuth.isWaitingForBrowser || anthropicAuth.isExchangingCode {
+                HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
+                    Text(anthropicAuth.isExchangingCode ? "Signing in..." : "Finish signing in in your browser")
+                        .font(.system(size: 11))
+                        .foregroundColor(.primary.opacity(0.6))
                 }
-                Text(anthropicAuth.isExchangingCode ? "Signing in..." : "Finish signing in in your browser")
-                    .font(.system(size: 11))
-                    .foregroundColor(.primary.opacity(0.6))
             }
 
             Button(action: { anthropicURL = anthropicAuth.generateManualAuthorizationURL() }) {
@@ -268,19 +320,19 @@ struct SettingsView: View {
                 .foregroundColor(.secondary.opacity(0.3))
                 .padding(.bottom, 2)
             
-            ForEach(availableMetrics, id: \.self) { metric in
-                let isVisible = menuBarSettings.isVisible(metric)
+            ForEach(availableMetrics, id: \.metric) { option in
+                let isPinned = menuBarSettings.isPinned(option.metric)
 
-                Button(action: { menuBarSettings.toggleVisibility(metric) }) {
+                Button(action: { menuBarSettings.togglePin(option.metric) }) {
                     HStack(spacing: 8) {
-                        Image(systemName: isVisible ? "eye" : "eye.slash")
+                        Image(systemName: isPinned ? "eye" : "eye.slash")
                             .font(.system(size: 9))
-                            .foregroundColor(isVisible ? violet : .secondary.opacity(0.2))
+                            .foregroundColor(isPinned ? violet : .secondary.opacity(0.2))
                             .frame(width: 16)
 
-                        Text(metric.displayName)
-                            .font(.system(size: 11, weight: isVisible ? .medium : .regular))
-                            .foregroundColor(isVisible ? .primary.opacity(0.8) : .secondary.opacity(0.4))
+                        Text(option.displayName)
+                            .font(.system(size: 11, weight: isPinned ? .medium : .regular))
+                            .foregroundColor(isPinned ? .primary.opacity(0.8) : .secondary.opacity(0.4))
 
                         Spacer()
                     }
@@ -345,15 +397,21 @@ struct SettingsView: View {
     
     // MARK: - Helpers
     
-    private var availableMetrics: [MenuBarMetric] {
-        var metrics: [MenuBarMetric] = []
-        if anthropicAuth.isConnected {
-            metrics.append(contentsOf: [.claude5Hour, .claudeWeeklyAll, .claudeWeeklyFable])
+    private struct MetricOption {
+        let metric: MetricID
+        let displayName: String
+    }
+
+    private var availableMetrics: [MetricOption] {
+        store.sessions.filter(\.isConnected).flatMap { session -> [MetricOption] in
+            guard case .loaded(let metrics) = session.state else { return [] }
+            return metrics.map {
+                MetricOption(
+                    metric: MetricID(accountID: session.id, key: $0.key),
+                    displayName: "\(store.name(of: session)) \u{2014} \(MetricKey.title(of: $0.key))"
+                )
+            }
         }
-        if metrics.isEmpty {
-            return MenuBarMetric.allCases
-        }
-        return metrics
     }
     
     private var errorDot: some View {

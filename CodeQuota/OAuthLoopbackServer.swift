@@ -37,12 +37,63 @@ struct OAuthCallback: Equatable {
     }
 }
 
+struct OAuthResultPage: Equatable {
+    let succeeded: Bool
+    let title: String
+    let message: String
+    let hint: String
+
+    static func connected(accountName: String) -> OAuthResultPage {
+        OAuthResultPage(succeeded: true, title: "You're connected",
+                        message: "\(accountName) is now tracked in CodeQuota.", hint: "You can close this tab.")
+    }
+
+    static func failed(_ reason: String) -> OAuthResultPage {
+        OAuthResultPage(succeeded: false, title: "Sign-in didn't finish",
+                        message: reason, hint: "Return to CodeQuota and try again.")
+    }
+
+    var html: String {
+        let badgeClass = succeeded ? "badge" : "badge fail"
+        let iconPath = succeeded ? "M5 12.5l4.5 4.5L19 7.5" : "M7 7l10 10M17 7L7 17"
+        return """
+        <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+        <title>\(Self.escaped(title)) · CodeQuota</title><style>
+        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+          background:#1f1f1f;color:#f2f2f2;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+        .card{text-align:center;max-width:360px;padding:44px 52px;border-radius:20px;background:#262626;
+          border:1px solid rgba(255,255,255,.06);box-shadow:0 24px 64px rgba(0,0,0,.45)}
+        .brand{font-size:11px;font-weight:600;letter-spacing:2.5px;color:rgba(255,255,255,.35);margin-bottom:24px}
+        .badge{width:56px;height:56px;margin:0 auto 20px;border-radius:50%;display:flex;align-items:center;
+          justify-content:center;background:rgba(125,107,245,.16);color:#7d6bf5}
+        .badge.fail{background:rgba(255,99,99,.13);color:#ff6363}
+        h1{font-size:20px;font-weight:600;margin:0 0 10px}
+        p{font-size:14px;line-height:1.5;color:rgba(255,255,255,.62);margin:0}
+        .hint{margin-top:24px;font-size:12px;color:rgba(255,255,255,.3)}
+        </style></head><body><div class="card">
+        <div class="brand">CODEQUOTA</div>
+        <div class="\(badgeClass)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="\(iconPath)"/></svg></div>
+        <h1>\(Self.escaped(title))</h1><p>\(Self.escaped(message))</p><p class="hint">\(Self.escaped(hint))</p>
+        </div></body></html>
+        """
+    }
+
+    static func escaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
+    }
+}
+
 final class OAuthLoopbackServer {
+    typealias Respond = (OAuthResultPage) -> Void
     static let callbackPath = "/callback"
 
     private static let maxRequestBytes = 16_384
-    private static let successPage = page(title: "Signed in to CodeQuota", message: "You can close this tab.")
-    private static let failurePage = page(title: "CodeQuota sign-in failed", message: "Return to CodeQuota and try again.")
+    private static let duplicateRequestPage = OAuthResultPage.failed("This sign-in was already handled.")
 
     private let listener: NWListener
     private let expectedState: String
@@ -58,7 +109,7 @@ final class OAuthLoopbackServer {
 
     func start(onReady: @escaping (UInt16) -> Void,
                onFailure: @escaping (Error) -> Void,
-               onCallback: @escaping (Result<OAuthCallback, OAuthCallback.ParseError>) -> Void) {
+               onCallback: @escaping (Result<OAuthCallback, OAuthCallback.ParseError>, @escaping Respond) -> Void) {
         listener.stateUpdateHandler = { [weak self] state in
             switch state {
             case .ready:
@@ -81,7 +132,7 @@ final class OAuthLoopbackServer {
     }
 
     private func handle(_ connection: NWConnection,
-                        onCallback: @escaping (Result<OAuthCallback, OAuthCallback.ParseError>) -> Void) {
+                        onCallback: @escaping (Result<OAuthCallback, OAuthCallback.ParseError>, @escaping Respond) -> Void) {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.maxRequestBytes) { [weak self] data, _, _, _ in
             let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
@@ -90,27 +141,26 @@ final class OAuthLoopbackServer {
                 return
             }
             let parsed = OAuthCallback.parse(httpRequest: request, expectedState: self.expectedState)
-            Self.respond(on: connection, to: parsed)
 
-            guard !self.hasDeliveredCallback else { return }
-            if case .failure(.ignored) = parsed { return }
+            if case .failure(.ignored) = parsed {
+                Self.send(status: "404 Not Found", body: "", on: connection)
+                return
+            }
+            guard !self.hasDeliveredCallback else {
+                Self.send(Self.duplicateRequestPage, on: connection)
+                return
+            }
             self.hasDeliveredCallback = true
-            DispatchQueue.main.async { onCallback(parsed) }
+            let respond: Respond = { page in Self.send(page, on: connection) }
+            DispatchQueue.main.async { onCallback(parsed, respond) }
         }
     }
 
-    private static func respond(on connection: NWConnection, to parsed: Result<OAuthCallback, OAuthCallback.ParseError>) {
-        let status: String
-        let body: String
-        switch parsed {
-        case .success:
-            (status, body) = ("200 OK", successPage)
-        case .failure(.ignored):
-            (status, body) = ("404 Not Found", "")
-        case .failure(.authorizationDenied):
-            (status, body) = ("400 Bad Request", failurePage)
-        }
+    private static func send(_ page: OAuthResultPage, on connection: NWConnection) {
+        send(status: page.succeeded ? "200 OK" : "400 Bad Request", body: page.html, on: connection)
+    }
 
+    private static func send(status: String, body: String, on connection: NWConnection) {
         let response = "HTTP/1.1 \(status)\r\n"
             + "Content-Type: text/html; charset=utf-8\r\n"
             + "Content-Length: \(body.utf8.count)\r\n"
@@ -119,11 +169,5 @@ final class OAuthLoopbackServer {
         connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
             connection.cancel()
         })
-    }
-
-    private static func page(title: String, message: String) -> String {
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>\(title)</title></head>"
-            + "<body style=\"font-family:-apple-system,sans-serif;text-align:center;padding-top:4em\">"
-            + "<h2>\(title)</h2><p>\(message)</p></body></html>"
     }
 }

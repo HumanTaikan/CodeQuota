@@ -27,8 +27,12 @@ struct ClaudeUsageParser {
         case unrecognizedFormat(keys: [String])
     }
     
-    /// Parse raw JSON data into a `ClaudeUsage` value.
-    static func parseResponse(_ data: Data) -> Result<ClaudeUsage, ParseError> {
+    private static let weeklyScopedKind = "weekly_scoped"
+    private static let legacyScopedModel = "Fable"
+    private static let emptyBucket = UsageBucket(percent: 0, resetAt: nil)
+
+    /// Parse raw JSON data into the ordered usage metrics of one Claude account.
+    static func parseResponse(_ data: Data) -> Result<[UsageMetric], ParseError> {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return .failure(.invalidJSON)
         }
@@ -40,7 +44,7 @@ struct ClaudeUsageParser {
             ?? parseBucket(json, key: "short_term")
             ?? parseBucket(json, key: "shortTerm")
         
-        let dailyAll = parseBucket(json, key: "seven_day")
+        let weeklyAll = parseBucket(json, key: "seven_day")
             ?? parseBucket(json, key: "seven_day_all")
             ?? parseBucket(json, key: "daily")
             ?? parseBucket(json, key: "sevenDayAll")
@@ -49,62 +53,53 @@ struct ClaudeUsageParser {
             ?? parseBucket(json, key: "longTerm")
             ?? parseBucket(json, key: "weekly")
         
-        let dailyFable = parseScopedWeeklyLimit(json, modelDisplayName: "Fable")
-            ?? parseBucket(json, key: "seven_day_fable")
-            ?? parseBucket(json, key: "daily_fable")
-            ?? parseBucket(json, key: "sevenDayFable")
-            ?? parseBucket(json, key: "fable")
+        let scopedLimits = parseScopedWeeklyLimits(json)
+        let weeklyScoped = scopedLimits.isEmpty ? parseLegacyScopedBucket(json) : scopedLimits
 
-        // If none of the known keys matched, try dynamic parse
-        if fiveHour == nil && dailyAll == nil && dailyFable == nil {
-            var buckets: [(String, UsageBucket)] = []
-            for (key, value) in json {
-                if let dict = value as? [String: Any],
-                   let bucket = parseBucketFromDict(dict) {
-                    buckets.append((key, bucket))
-                }
-            }
-            
-            if !buckets.isEmpty {
-                let sorted = buckets.sorted { $0.0 < $1.0 }
-                let usage = ClaudeUsage(
-                    fiveHour: sorted.count > 0 ? sorted[0].1 : UsageBucket(percent: 0, resetAt: nil),
-                    dailyAllModels: sorted.count > 1 ? sorted[1].1 : UsageBucket(percent: 0, resetAt: nil),
-                    dailyFable: sorted.count > 2 ? sorted[2].1 : UsageBucket(percent: 0, resetAt: nil)
-                )
-                return .success(usage)
-            }
-            
-            return .failure(.unrecognizedFormat(keys: json.keys.sorted()))
+        if fiveHour == nil && weeklyAll == nil && weeklyScoped.isEmpty {
+            return parseUnknownBuckets(json)
         }
-        
-        let usage = ClaudeUsage(
-            fiveHour: fiveHour ?? UsageBucket(percent: 0, resetAt: nil),
-            dailyAllModels: dailyAll ?? UsageBucket(percent: 0, resetAt: nil),
-            dailyFable: dailyFable ?? UsageBucket(percent: 0, resetAt: nil)
-        )
-        
-        return .success(usage)
+
+        return .success([
+            UsageMetric(key: MetricKey.fiveHour, bucket: fiveHour ?? emptyBucket),
+            UsageMetric(key: MetricKey.weeklyAll, bucket: weeklyAll ?? emptyBucket),
+        ] + weeklyScoped)
     }
     
     // MARK: - Bucket Parsing
 
-    /// Parse a model-scoped weekly limit from the `limits` array
-    /// (e.g. the Fable quota, reported as kind "weekly_scoped" with a model scope).
-    static func parseScopedWeeklyLimit(_ json: [String: Any], modelDisplayName: String) -> UsageBucket? {
-        guard let limits = json["limits"] as? [[String: Any]] else { return nil }
+    /// Parse every model-scoped weekly limit from the `limits` array, one metric per model.
+    static func parseScopedWeeklyLimits(_ json: [String: Any]) -> [UsageMetric] {
+        guard let limits = json["limits"] as? [[String: Any]] else { return [] }
 
-        for limit in limits {
-            guard let scope = limit["scope"] as? [String: Any],
+        return limits.compactMap { limit in
+            guard limit["kind"] as? String == weeklyScopedKind,
+                  let scope = limit["scope"] as? [String: Any],
                   let model = scope["model"] as? [String: Any],
-                  model["display_name"] as? String == modelDisplayName,
-                  let percent = limit["percent"] as? Double else { continue }
+                  let modelName = model["display_name"] as? String,
+                  let percent = limit["percent"] as? Double else { return nil }
 
-            let resetAt = parseDate(from: limit, key: "resets_at")
-            return UsageBucket(percent: clamp0100(percent), resetAt: resetAt)
+            let bucket = UsageBucket(percent: clamp0100(percent), resetAt: parseDate(from: limit, key: "resets_at"))
+            return UsageMetric(key: MetricKey.weeklyScoped(model: modelName), bucket: bucket)
         }
+    }
 
-        return nil
+    private static func parseLegacyScopedBucket(_ json: [String: Any]) -> [UsageMetric] {
+        let bucket = parseBucket(json, key: "seven_day_fable")
+            ?? parseBucket(json, key: "daily_fable")
+            ?? parseBucket(json, key: "sevenDayFable")
+            ?? parseBucket(json, key: "fable")
+        guard let bucket = bucket else { return [] }
+        return [UsageMetric(key: MetricKey.weeklyScoped(model: legacyScopedModel), bucket: bucket)]
+    }
+
+    private static func parseUnknownBuckets(_ json: [String: Any]) -> Result<[UsageMetric], ParseError> {
+        let metrics = json.keys.sorted().compactMap { key -> UsageMetric? in
+            guard let dict = json[key] as? [String: Any],
+                  let bucket = parseBucketFromDict(dict) else { return nil }
+            return UsageMetric(key: key, bucket: bucket)
+        }
+        return metrics.isEmpty ? .failure(.unrecognizedFormat(keys: json.keys.sorted())) : .success(metrics)
     }
     
     /// Try to parse a usage bucket from the JSON under a given key.

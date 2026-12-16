@@ -1,15 +1,14 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var claudeUsage = ClaudeUsageManager.shared
-    @StateObject private var anthropicAuth = AnthropicAuthManager.shared
+    @ObservedObject var store: AccountStore
     @State private var isRefreshing = false
     @State private var showSettings = false
     
     var body: some View {
         Group {
             if showSettings {
-                SettingsView(onDismiss: { showSettings = false })
+                SettingsView(store: store, onDismiss: { showSettings = false })
                     .frame(width: 400)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -21,7 +20,7 @@ struct ContentView: View {
         .background(Color(nsColor: NSColor(white: 0.12, alpha: 1.0)))
         .environment(\.colorScheme, .dark)
         .onAppear {
-            claudeUsage.startAutoRefresh()
+            store.startAutoRefresh()
         }
     }
     
@@ -38,13 +37,11 @@ struct ContentView: View {
                 .padding(.top, 28)
                 .padding(.bottom, 24)
             
-            // Claude section
-            if anthropicAuth.isConnected {
-                claudeSection
+            ForEach(store.sessions) { session in
+                accountSection(session)
             }
 
-            // Not connected prompt
-            if !anthropicAuth.isConnected {
+            if store.sessions.isEmpty {
                 notConnectedView
             }
             
@@ -78,23 +75,35 @@ struct ContentView: View {
         }
     }
     
-    // MARK: - Claude Section
-    
-    private var claudeSection: some View {
+    // MARK: - Account Section
+
+    private func accountSection(_ session: AccountSession) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // Section header — lighter weight from alt-3
             HStack {
-                Text("Claude")
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(session.account.color)
+                    .frame(width: 3, height: 12)
+
+                Text(store.name(of: session))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary.opacity(0.6))
+
+                if let detail = session.account.detail {
+                    Text(detail)
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary.opacity(0.3))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 
                 Spacer()
                 
-                Text(claudeUsage.lastUpdateText)
+                Text(session.lastUpdateText)
                     .font(.system(size: 10))
                     .foregroundColor(.secondary.opacity(0.3))
                 
-                Button(action: { claudeUsage.refresh() }) {
+                Button(action: { session.refresh() }) {
                     Image(systemName: "arrow.clockwise")
                         .foregroundColor(.secondary.opacity(0.3))
                         .font(.system(size: 10))
@@ -104,44 +113,21 @@ struct ContentView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
             
-            switch claudeUsage.state {
+            switch session.state {
             case .notConnected:
-                EmptyView()
+                inlineError("Disconnected. Reconnect this account in Settings.", actionTitle: "Settings") { showSettings = true }
+                    .padding(.horizontal, 24).padding(.bottom, 16)
             case .loading:
                 HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }
                     .padding(.vertical, 12)
                     .padding(.horizontal, 24)
-            case .loaded(let usage):
-                VStack(spacing: 8) {
-                    GradientTile(
-                        icon: "clock.fill",
-                        title: "5-Hour Session",
-                        percentage: usage.fiveHour.percent,
-                        detail: "Resets in: \(usage.fiveHour.timeRemainingString)"
-                    )
-
-                    HStack(spacing: 8) {
-                        GradientTile(
-                            icon: "calendar",
-                            title: "Weekly All",
-                            percentage: usage.dailyAllModels.percent,
-                            detail: usage.dailyAllModels.timeRemainingString,
-                            compact: true
-                        )
-                        GradientTile(
-                            icon: "sparkles",
-                            title: "Fable",
-                            percentage: usage.dailyFable.percent,
-                            detail: usage.dailyFable.timeRemainingString,
-                            compact: true
-                        )
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
+            case .loaded(let metrics):
+                usageTiles(metrics)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 16)
                 
             case .error(let msg):
-                inlineError(msg) { claudeUsage.refresh() }
+                inlineError(msg) { session.refresh() }
                     .padding(.horizontal, 24).padding(.bottom, 16)
             }
             
@@ -154,6 +140,46 @@ struct ContentView: View {
         }
     }
     
+    // MARK: - Usage Tiles
+
+    private static let compactTilesPerRow = 2
+
+    private func usageTiles(_ metrics: [UsageMetric]) -> some View {
+        let main = metrics.first { $0.key == MetricKey.fiveHour }
+        let compact = metrics.filter { $0.key != MetricKey.fiveHour }
+        let rows = stride(from: 0, to: compact.count, by: Self.compactTilesPerRow).map {
+            Array(compact[$0..<min($0 + Self.compactTilesPerRow, compact.count)])
+        }
+
+        return VStack(spacing: 8) {
+            if let main = main {
+                GradientTile(
+                    icon: MetricKey.icon(of: main.key),
+                    title: MetricKey.tileTitle(of: main.key),
+                    percentage: main.bucket.percent,
+                    detail: "Resets in: \(main.bucket.timeRemainingString)"
+                )
+            }
+
+            ForEach(rows, id: \.first?.key) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.key) { metric in
+                        GradientTile(
+                            icon: MetricKey.icon(of: metric.key),
+                            title: MetricKey.tileTitle(of: metric.key),
+                            percentage: metric.bucket.percent,
+                            detail: metric.bucket.timeRemainingString,
+                            compact: true
+                        )
+                    }
+                    if row.count < Self.compactTilesPerRow {
+                        Color.clear
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Not Connected View
     
     private var notConnectedView: some View {
@@ -176,14 +202,14 @@ struct ContentView: View {
     
     // MARK: - Inline Error
     
-    private func inlineError(_ message: String, retry: @escaping () -> Void) -> some View {
+    private func inlineError(_ message: String, actionTitle: String = "Retry", action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 11))
                 .foregroundColor(.secondary.opacity(0.5))
                 .lineLimit(2)
             Spacer()
-            Button("Retry", action: retry)
+            Button(actionTitle, action: action)
                 .font(.system(size: 11))
                 .foregroundColor(.accentColor)
                 .buttonStyle(.borderless)
