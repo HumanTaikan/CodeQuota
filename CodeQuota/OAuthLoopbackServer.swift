@@ -6,18 +6,17 @@ struct OAuthCallback: Equatable {
     let state: String
 
     enum ParseError: Error, Equatable {
-        case notTheCallbackPath
+        case ignored
         case authorizationDenied(String)
-        case missingParameters
     }
 
-    static func parse(httpRequest: String) -> Result<OAuthCallback, ParseError> {
+    static func parse(httpRequest: String, expectedState: String) -> Result<OAuthCallback, ParseError> {
         let requestLine = httpRequest.components(separatedBy: "\r\n").first ?? ""
         let parts = requestLine.split(separator: " ")
         guard parts.count >= 2, parts[0] == "GET",
               let components = URLComponents(string: String(parts[1])),
               components.path == OAuthLoopbackServer.callbackPath else {
-            return .failure(.notTheCallbackPath)
+            return .failure(.ignored)
         }
 
         let queryItems = components.queryItems ?? []
@@ -25,13 +24,16 @@ struct OAuthCallback: Equatable {
             queryItems.first { $0.name == name }?.value
         }
 
+        guard value("state") == expectedState else {
+            return .failure(.ignored)
+        }
         if let error = value("error") {
             return .failure(.authorizationDenied(value("error_description") ?? error))
         }
-        guard let code = value("code"), let state = value("state") else {
-            return .failure(.missingParameters)
+        guard let code = value("code") else {
+            return .failure(.ignored)
         }
-        return .success(OAuthCallback(code: code, state: state))
+        return .success(OAuthCallback(code: code, state: expectedState))
     }
 }
 
@@ -43,10 +45,12 @@ final class OAuthLoopbackServer {
     private static let failurePage = page(title: "CodeQuota sign-in failed", message: "Return to CodeQuota and try again.")
 
     private let listener: NWListener
+    private let expectedState: String
     private let queue = DispatchQueue(label: "com.codequota.oauth-loopback")
     private var hasDeliveredCallback = false
 
-    init() throws {
+    init(expectedState: String) throws {
+        self.expectedState = expectedState
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -81,11 +85,15 @@ final class OAuthLoopbackServer {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.maxRequestBytes) { [weak self] data, _, _, _ in
             let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            let parsed = OAuthCallback.parse(httpRequest: request)
+            guard let self = self else {
+                connection.cancel()
+                return
+            }
+            let parsed = OAuthCallback.parse(httpRequest: request, expectedState: self.expectedState)
             Self.respond(on: connection, to: parsed)
 
-            guard let self = self, !self.hasDeliveredCallback else { return }
-            if case .failure(.notTheCallbackPath) = parsed { return }
+            guard !self.hasDeliveredCallback else { return }
+            if case .failure(.ignored) = parsed { return }
             self.hasDeliveredCallback = true
             DispatchQueue.main.async { onCallback(parsed) }
         }
@@ -97,9 +105,9 @@ final class OAuthLoopbackServer {
         switch parsed {
         case .success:
             (status, body) = ("200 OK", successPage)
-        case .failure(.notTheCallbackPath):
+        case .failure(.ignored):
             (status, body) = ("404 Not Found", "")
-        case .failure:
+        case .failure(.authorizationDenied):
             (status, body) = ("400 Bad Request", failurePage)
         }
 

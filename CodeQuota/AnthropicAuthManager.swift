@@ -35,7 +35,6 @@ class AnthropicAuthManager: ObservableObject {
     @Published var authError: String?
     
     private var currentVerifier: String?
-    private var currentState: String?
     private var pendingRedirectURI: String?
     private var loopbackServer: OAuthLoopbackServer?
     private(set) var credentials: OAuthCredentials?
@@ -48,14 +47,16 @@ class AnthropicAuthManager: ObservableObject {
 
     func generateManualAuthorizationURL() -> URL {
         stopLoopbackServer()
-        return generateAuthorizationURL(redirectURI: Self.manualRedirectURI)
+        return generateAuthorizationURL(redirectURI: Self.manualRedirectURI, state: Self.generateState())
     }
 
-    private func generateAuthorizationURL(redirectURI: String) -> URL {
+    private static func generateState() -> String {
+        PKCEHelper.base64URLEncode(PKCEHelper.generateRandomBytes(32))
+    }
+
+    private func generateAuthorizationURL(redirectURI: String, state: String) -> URL {
         let pkce = PKCEHelper.generatePKCE()
-        let state = PKCEHelper.base64URLEncode(PKCEHelper.generateRandomBytes(32))
         currentVerifier = pkce.verifier
-        currentState = state
         pendingRedirectURI = redirectURI
 
         var components = URLComponents(string: Self.authorizeURL)!
@@ -79,9 +80,10 @@ class AnthropicAuthManager: ObservableObject {
         stopLoopbackServer()
         authError = nil
 
+        let state = Self.generateState()
         let server: OAuthLoopbackServer
         do {
-            server = try OAuthLoopbackServer()
+            server = try OAuthLoopbackServer(expectedState: state)
         } catch {
             authError = "Automatic sign-in unavailable: \(error.localizedDescription). Paste a code instead."
             return
@@ -92,7 +94,7 @@ class AnthropicAuthManager: ObservableObject {
         server.start(
             onReady: { [weak self] port in
                 guard let self = self else { return }
-                openURL(self.generateAuthorizationURL(redirectURI: "http://localhost:\(port)/callback"))
+                openURL(self.generateAuthorizationURL(redirectURI: "http://localhost:\(port)/callback", state: state))
             },
             onFailure: { [weak self] error in
                 self?.stopLoopbackServer()
@@ -112,15 +114,11 @@ class AnthropicAuthManager: ObservableObject {
         stopLoopbackServer()
         switch callback {
         case .success(let received):
-            guard received.state == currentState else {
-                authError = "Sign-in response did not match this request. Please try again."
-                return
-            }
             exchange(code: received.code, state: received.state)
         case .failure(.authorizationDenied(let reason)):
             authError = "Auth error: \(reason)"
-        case .failure:
-            authError = "Sign-in response was incomplete. Please try again."
+        case .failure(.ignored):
+            break
         }
     }
 
@@ -349,7 +347,6 @@ class AnthropicAuthManager: ObservableObject {
         credentials = nil
         isConnected = false
         currentVerifier = nil
-        currentState = nil
         pendingRedirectURI = nil
         authError = nil
         clearCredentials()
