@@ -16,6 +16,7 @@
 		BB0000030000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000040000000000000001 /* SettingsView.swift */; };
 		C3A6C1A32F427B6000C57C8F /* ClaudeUsageParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */; };
 		C3A6C1A52F427B6000C57C8F /* PKCEHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */; };
+		C3A6C1F12F50000000C57C8F /* OAuthLoopbackServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */; };
 		C3A6C1E62F42944300C57C8F /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = C3A6C1E52F42944300C57C8F /* Sparkle */; };
 		C3A6C1E82F42948600C57C8F /* UpdaterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A6C1E72F42948600C57C8F /* UpdaterViewModel.swift */; };
 		CC0000050000000000000001 /* MenuBarMetric.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000060000000000000001 /* MenuBarMetric.swift */; };
@@ -44,6 +45,7 @@
 		BB0000040000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeUsageParser.swift; sourceTree = "<group>"; };
 		C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PKCEHelper.swift; sourceTree = "<group>"; };
+		C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthLoopbackServer.swift; sourceTree = "<group>"; };
 		C3A6C1AA2F427BCA00C57C8F /* CodeQuotaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CodeQuotaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3A6C1E72F42948600C57C8F /* UpdaterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterViewModel.swift; sourceTree = "<group>"; };
 		CC0000060000000000000001 /* MenuBarMetric.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarMetric.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				CC0000060000000000000001 /* MenuBarMetric.swift */,
 				C3A6C1A02F427B6000C57C8F /* ClaudeUsageParser.swift */,
 				C3A6C1A22F427B6000C57C8F /* PKCEHelper.swift */,
+				C3A6C1F02F50000000C57C8F /* OAuthLoopbackServer.swift */,
 				DD0000020000000000000001 /* Assets.xcassets */,
 				AA0000110000000000000001 /* Info.plist */,
 			);
@@ -236,6 +239,7 @@
 				C3A6C1A32F427B6000C57C8F /* ClaudeUsageParser.swift in Sources */,
 				C3A6C1E82F42948600C57C8F /* UpdaterViewModel.swift in Sources */,
 				C3A6C1A52F427B6000C57C8F /* PKCEHelper.swift in Sources */,
+				C3A6C1F12F50000000C57C8F /* OAuthLoopbackServer.swift in Sources */,
 				CC0000050000000000000001 /* MenuBarMetric.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

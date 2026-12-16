@@ -134,7 +134,8 @@ struct SettingsView: View {
                 Spacer()
                 
                 Button(action: {
-                    anthropicURL = anthropicAuth.generateAuthorizationURL()
+                    anthropicURL = nil
+                    anthropicAuth.startBrowserSignIn { url in _ = NSWorkspace.shared.open(url) }
                     showingAnthropicFlow = true
                 }) {
                     Text("Connect")
@@ -150,6 +151,54 @@ struct SettingsView: View {
     // MARK: - Anthropic Auth Flow (inline)
     
     private var anthropicAuthFlow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if anthropicURL == nil {
+                browserSignInStatus
+            } else {
+                manualSignInSteps
+            }
+
+            if let error = anthropicAuth.authError {
+                Text(error)
+                    .font(.system(size: 10))
+                    .foregroundColor(.red.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button("Cancel") {
+                anthropicAuth.cancelBrowserSignIn()
+                showingAnthropicFlow = false
+                anthropicURL = nil
+                anthropicCode = ""
+                anthropicAuth.authError = nil
+            }
+            .font(.system(size: 10))
+            .foregroundColor(.secondary.opacity(0.3))
+            .buttonStyle(PlainButtonStyle())
+        }
+    }
+
+    private var browserSignInStatus: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                if anthropicAuth.isWaitingForBrowser || anthropicAuth.isExchangingCode {
+                    ProgressView().controlSize(.small)
+                }
+                Text(anthropicAuth.isExchangingCode ? "Signing in..." : "Finish signing in in your browser")
+                    .font(.system(size: 11))
+                    .foregroundColor(.primary.opacity(0.6))
+            }
+
+            Button(action: { anthropicURL = anthropicAuth.generateManualAuthorizationURL() }) {
+                Text("Paste a code instead")
+                    .font(.system(size: 10))
+                    .foregroundColor(violet)
+            }
+            .buttonStyle(PlainButtonStyle())
+        }
+    }
+
+    private var manualSignInSteps: some View {
         VStack(alignment: .leading, spacing: 10) {
             // Step 1
             HStack(spacing: 6) {
@@ -206,22 +255,6 @@ struct SettingsView: View {
                 .buttonStyle(PlainButtonStyle())
                 .disabled(anthropicCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || anthropicAuth.isExchangingCode)
             }
-            
-            if let error = anthropicAuth.authError {
-                Text(error)
-                    .font(.system(size: 10))
-                    .foregroundColor(.red.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            
-            Button("Cancel") {
-                showingAnthropicFlow = false
-                anthropicCode = ""
-                anthropicAuth.authError = nil
-            }
-            .font(.system(size: 10))
-            .foregroundColor(.secondary.opacity(0.3))
-            .buttonStyle(PlainButtonStyle())
         }
     }
     

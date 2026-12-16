@@ -18,7 +18,8 @@ class AnthropicAuthManager: ObservableObject {
     static let shared = AnthropicAuthManager()
     
     private static let clientID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
-    private static let redirectURI = "https://console.anthropic.com/oauth/code/callback"
+    private static let authorizeURL = "https://claude.com/cai/oauth/authorize"
+    private static let manualRedirectURI = "https://platform.claude.com/oauth/code/callback"
     private static let scopes = "org:create_api_key user:profile user:inference"
     private static let tokenURL = URL(string: "https://platform.claude.com/v1/oauth/token")!
     private static let credentialsKey = "anthropic_oauth_credentials"
@@ -30,9 +31,13 @@ class AnthropicAuthManager: ObservableObject {
     
     @Published var isConnected: Bool = false
     @Published var isExchangingCode: Bool = false
+    @Published private(set) var isWaitingForBrowser: Bool = false
     @Published var authError: String?
     
     private var currentVerifier: String?
+    private var currentState: String?
+    private var pendingRedirectURI: String?
+    private var loopbackServer: OAuthLoopbackServer?
     private(set) var credentials: OAuthCredentials?
     
     private init() {
@@ -40,26 +45,89 @@ class AnthropicAuthManager: ObservableObject {
     }
     
     // MARK: - Authorization URL
-    
-    /// Generates the OAuth authorization URL and stores the PKCE verifier.
-    /// Returns the URL the user should open in their browser.
-    func generateAuthorizationURL() -> URL {
+
+    func generateManualAuthorizationURL() -> URL {
+        stopLoopbackServer()
+        return generateAuthorizationURL(redirectURI: Self.manualRedirectURI)
+    }
+
+    private func generateAuthorizationURL(redirectURI: String) -> URL {
         let pkce = PKCEHelper.generatePKCE()
+        let state = PKCEHelper.base64URLEncode(PKCEHelper.generateRandomBytes(32))
         currentVerifier = pkce.verifier
-        
-        var components = URLComponents(string: "https://claude.ai/oauth/authorize")!
+        currentState = state
+        pendingRedirectURI = redirectURI
+
+        var components = URLComponents(string: Self.authorizeURL)!
         components.queryItems = [
             URLQueryItem(name: "code", value: "true"),
             URLQueryItem(name: "client_id", value: Self.clientID),
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
+            URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "scope", value: Self.scopes),
             URLQueryItem(name: "code_challenge", value: pkce.challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
-            URLQueryItem(name: "state", value: pkce.verifier),
+            URLQueryItem(name: "state", value: state),
         ]
-        
+
         return components.url!
+    }
+
+    // MARK: - Browser Sign-In
+
+    func startBrowserSignIn(openURL: @escaping (URL) -> Void) {
+        stopLoopbackServer()
+        authError = nil
+
+        let server: OAuthLoopbackServer
+        do {
+            server = try OAuthLoopbackServer()
+        } catch {
+            authError = "Automatic sign-in unavailable: \(error.localizedDescription). Paste a code instead."
+            return
+        }
+
+        loopbackServer = server
+        isWaitingForBrowser = true
+        server.start(
+            onReady: { [weak self] port in
+                guard let self = self else { return }
+                openURL(self.generateAuthorizationURL(redirectURI: "http://localhost:\(port)/callback"))
+            },
+            onFailure: { [weak self] error in
+                self?.stopLoopbackServer()
+                self?.authError = "Automatic sign-in unavailable: \(error.localizedDescription). Paste a code instead."
+            },
+            onCallback: { [weak self] callback in
+                self?.handleBrowserCallback(callback)
+            }
+        )
+    }
+
+    func cancelBrowserSignIn() {
+        stopLoopbackServer()
+    }
+
+    private func handleBrowserCallback(_ callback: Result<OAuthCallback, OAuthCallback.ParseError>) {
+        stopLoopbackServer()
+        switch callback {
+        case .success(let received):
+            guard received.state == currentState else {
+                authError = "Sign-in response did not match this request. Please try again."
+                return
+            }
+            exchange(code: received.code, state: received.state)
+        case .failure(.authorizationDenied(let reason)):
+            authError = "Auth error: \(reason)"
+        case .failure:
+            authError = "Sign-in response was incomplete. Please try again."
+        }
+    }
+
+    private func stopLoopbackServer() {
+        loopbackServer?.stop()
+        loopbackServer = nil
+        isWaitingForBrowser = false
     }
 
     private func makeTokenRequest(body: [String: Any]) -> URLRequest {
@@ -75,24 +143,25 @@ class AnthropicAuthManager: ObservableObject {
     
     /// Exchange the authorization code for access + refresh tokens.
     func exchangeCode(_ rawCode: String) {
-        guard let verifier = currentVerifier else {
+        // The code may contain "#state" appended
+        let splits = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "#")
+        exchange(code: splits[0], state: splits.count > 1 ? splits[1] : nil)
+    }
+
+    private func exchange(code: String, state: String?) {
+        guard let verifier = currentVerifier, let redirectURI = pendingRedirectURI else {
             authError = "No pending authorization. Please click the link first."
             return
         }
-        
+
         isExchangingCode = true
         authError = nil
-        
-        // The code may contain "#state" appended
-        let splits = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "#")
-        let code = splits[0]
-        let state = splits.count > 1 ? splits[1] : nil
-        
+
         var body: [String: Any] = [
             "code": code,
             "grant_type": "authorization_code",
             "client_id": Self.clientID,
-            "redirect_uri": Self.redirectURI,
+            "redirect_uri": redirectURI,
             "code_verifier": verifier,
         ]
         if let state = state {
@@ -276,9 +345,12 @@ class AnthropicAuthManager: ObservableObject {
     // MARK: - Disconnect
     
     func disconnect() {
+        stopLoopbackServer()
         credentials = nil
         isConnected = false
         currentVerifier = nil
+        currentState = nil
+        pendingRedirectURI = nil
         authError = nil
         clearCredentials()
     }
