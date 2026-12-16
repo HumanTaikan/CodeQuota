@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/StephaneBernard/CodeQuota/releases/latest"><img src="https://img.shields.io/github/v/release/StephaneBernard/CodeQuota" alt="Release"></a>
+  <a href="https://github.com/HumanTaikan/CodeQuota/releases/latest"><img src="https://img.shields.io/github/v/release/HumanTaikan/CodeQuota" alt="Release"></a>
   <img src="https://img.shields.io/badge/swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift">
-  <a href="https://github.com/StephaneBernard/CodeQuota/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
+  <a href="https://github.com/HumanTaikan/CodeQuota/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
 </p>
 
 ---
@@ -58,7 +58,7 @@ The official dashboards are buried. Checking usage means context-switching, logg
 
 ### Download
 
-Grab the latest `.dmg` from [GitHub Releases](https://github.com/StephaneBernard/CodeQuota/releases), open it, and drag CodeQuota to your Applications folder.
+Grab the latest `.dmg` from [GitHub Releases](https://github.com/HumanTaikan/CodeQuota/releases), open it, and drag CodeQuota to your Applications folder.
 
 > Since CodeQuota is ad-hoc signed (no Apple Developer account), you'll need to right-click the app and select **Open** the first time you launch it.
 
@@ -69,7 +69,7 @@ Once installed, CodeQuota keeps itself up to date through Sparkle — new releas
 Requires macOS 13.0 (Ventura) or later and Xcode 15.0+.
 
 ```bash
-git clone https://github.com/StephaneBernard/CodeQuota.git
+git clone https://github.com/HumanTaikan/CodeQuota.git
 cd CodeQuota
 open CodeQuota.xcodeproj
 # Build and run with Cmd+R
@@ -185,7 +185,7 @@ Contributions are welcome! Here's how to get started:
 3. Build and run with `Cmd+R` (requires macOS 13.0+)
 4. Make your changes and submit a pull request
 
-Check the [open issues](https://github.com/StephaneBernard/CodeQuota/issues) for ideas on what to work on, or open a new issue to discuss a feature or bug fix before starting.
+Check the [open issues](https://github.com/HumanTaikan/CodeQuota/issues) for ideas on what to work on, or open a new issue to discuss a feature or bug fix before starting.
 
 ## Credits
 
