@@ -20,7 +20,13 @@ class AnthropicAuthManager: ObservableObject {
     private static let clientID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
     private static let redirectURI = "https://console.anthropic.com/oauth/code/callback"
     private static let scopes = "org:create_api_key user:profile user:inference"
+    private static let tokenURL = URL(string: "https://platform.claude.com/v1/oauth/token")!
     private static let credentialsKey = "anthropic_oauth_credentials"
+
+    static let userAgent: String = {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        return "CodeQuota/\(version)"
+    }()
     
     @Published var isConnected: Bool = false
     @Published var isExchangingCode: Bool = false
@@ -55,7 +61,16 @@ class AnthropicAuthManager: ObservableObject {
         
         return components.url!
     }
-    
+
+    private func makeTokenRequest(body: [String: Any]) -> URLRequest {
+        var request = URLRequest(url: Self.tokenURL)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
     // MARK: - Code Exchange
     
     /// Exchange the authorization code for access + refresh tokens.
@@ -84,10 +99,7 @@ class AnthropicAuthManager: ObservableObject {
             body["state"] = state
         }
         
-        var request = URLRequest(url: URL(string: "https://console.anthropic.com/v1/oauth/token")!)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let request = makeTokenRequest(body: body)
         
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
@@ -178,10 +190,7 @@ class AnthropicAuthManager: ObservableObject {
             "client_id": Self.clientID,
         ]
         
-        var request = URLRequest(url: URL(string: "https://console.anthropic.com/v1/oauth/token")!)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let request = makeTokenRequest(body: body)
         
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
@@ -209,9 +218,8 @@ class AnthropicAuthManager: ObservableObject {
                     return
                 }
                 
-                guard let accessToken = json["access_token"] as? String,
-                      let refreshToken = json["refresh_token"] as? String else {
-                    print("[Auth] refreshToken: missing tokens. keys=\(json.keys.sorted())")
+                guard let accessToken = json["access_token"] as? String else {
+                    print("[Auth] refreshToken: missing access_token. keys=\(json.keys.sorted())")
                     self?.isConnected = false
                     self?.credentials = nil
                     self?.clearCredentials()
@@ -229,6 +237,8 @@ class AnthropicAuthManager: ObservableObject {
                 }
                 
                 print("[Auth] refreshToken success! expires_in=\(expiresIn)")
+
+                let refreshToken = (json["refresh_token"] as? String) ?? creds.refreshToken
                 
                 let newCreds = OAuthCredentials(
                     accessToken: accessToken,
